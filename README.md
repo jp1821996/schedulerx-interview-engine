@@ -1,0 +1,240 @@
+# SchedulerX — Enterprise Interview Orchestration Engine
+
+![CI](https://github.com/jp1821996/schedulerx-interview-engine/actions/workflows/ci.yml/badge.svg)
+![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+![Next.js](https://img.shields.io/badge/Next.js-16-black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6)
+![Prisma](https://img.shields.io/badge/Prisma-6-2D3748)
+
+**SchedulerX** is a full-stack internal interview scheduling and calendar orchestration engine built to replace manual recruiting back-and-forth. It combines **dual-layer availability math**, **3-tier cascading governance**, **2-phase saga booking**, and **Microsoft Graph / Entra ID integration** (with a deterministic offline mock mode so anyone can clone and run it with zero external credentials).
+
+> **Demo Mode:** Ships with `GRAPH_MOCK_MODE="true"` and SQLite pre-seeded with realistic panelists, schedules, and 4 interview loop topologies. No Azure tenant or external database is required to explore the app locally.
+
+---
+
+## Screenshots
+
+| Landing Page | Recruiter Operations Hub |
+| :---: | :---: |
+| ![SchedulerX Home](docs/screenshots/home.png) | ![Recruiter Operations Hub](docs/screenshots/recruiter.png) |
+
+| Panelist Availability & Curation | Candidate Self-Serve Booking |
+| :---: | :---: |
+| ![Panelist Availability Portal](docs/screenshots/panelist.png) | ![Candidate Booking Portal](docs/screenshots/candidate-booking.png) |
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="Admin & 3-Tier Dynamic Settings" width="80%" />
+</p>
+
+---
+
+## Key Features
+
+### 1. Four Native Interview Topologies
+- **1-on-1 Screen (`ONE_ON_ONE`)** — Single interviewer, curated offer windows intersected with Outlook free/busy.
+- **Multi-Panelist Overlap (`PANEL`)** — Mathematical intersection of all assigned co-panelists' availability, with green overlap highlights in the panelist portal.
+- **Same-Day Sequential (`SAME_DAY_SEQUENTIAL`)** — Contiguous back-to-back rounds respecting maximum gap limits (`maxSequentialGapMinutes`).
+- **Gate-Kept Multi-Stage (`GATE_KEPT_MULTI_STAGE`)** — Subsequent stages stay `LOCKED` until the previous stage outcome is recorded as `PASS`.
+
+### 2. Three-Tier Cascading Configuration Engine
+Scheduling rules resolve dynamically at runtime (`src/lib/config-resolver.ts`):
+
+```text
+Tier 3: Loop / Stage Overrides       (duration, buffer, sequential gap, Outlook fallback)
+   └─► Tier 2: Panelist Preferences  (custom daily/weekly caps, cooldown buffer, tentative policy)
+          └─► Tier 1: Global Config  (org-wide SystemConfig defaults & SLA thresholds)
+```
+
+For multi-panelist rounds, the engine applies the **strictest** daily/weekly caps and **largest** buffer requirement across all assigned interviewers to prevent burnout.
+
+### 3. Two-Phase Saga Booking & Race Prevention
+Booking orchestration (`src/lib/saga-booking.ts`) prevents double-booking collisions:
+1. **JIT Conflict Verification** — Re-checks live Microsoft Graph availability (with buffers) immediately before booking.
+2. **Calendar & Teams Event Provisioning** — Creates the Outlook event and Teams meeting URL via the calendar adapter.
+3. **Atomic Database Commit** — Writes the confirmed `Booking` inside a Prisma transaction, guarding against concurrent bookings on the same stage.
+4. **Automatic Compensation** — If the DB commit fails (or Round 2 of a sequential chain fails), previously created Teams/Outlook events are rolled back automatically.
+
+### 4. Hybrid Panelist Onboarding & Pool Governance
+- **Corporate Directory Search** — Debounced lookup with `AbortController` cancellation, OData single-quote sanitization, and `mail`/`userPrincipalName` fallback (backed by a 10-profile mock directory in offline mode).
+- **Manual Fallback & Auto-Selection** — Inline "+ Add New Panelist" inside loop creation adds and auto-selects panelists without losing in-progress form state.
+- **Timezone-Safe Working Templates** — Local working hours convert safely to UTC with midnight-crossover protection.
+- **Roster Drawer & Cascade Protection** — Blocks accidental deletion of panelists assigned to active interview stages.
+
+### 5. Pre-Flight Feasibility & Collision Recovery
+- Flags **zero-overlap** panel warnings, **timeline collisions**, and **SLA expirations** before candidate links are shared.
+- Supports **panelist hot-swaps**, **raw Outlook free/busy overrides**, **cascade timeline shifts**, and **post-booking Graph webhook handling** (`src/app/api/webhooks/microsoft-graph/route.ts`).
+
+---
+
+## Architecture
+
+```mermaid
+flowchart TD
+    subgraph UI["Next.js 16 App Router UI"]
+        R["Recruiter Hub\n/recruiter"]
+        P["Panelist Portal\n/panelist"]
+        C["Candidate Booking\n/book/[bookingToken]"]
+        S["Admin Settings\n/settings"]
+    end
+
+    subgraph Engine["Scheduling & Orchestration Layer (src/lib/)"]
+        CR["config-resolver.ts\n3-Tier Cascading Config"]
+        SE["scheduler.ts\nSlot Math & Feasibility"]
+        SB["saga-booking.ts\n2-Phase Saga + Rollback"]
+        MG["microsoft-graph.ts\nLive / Deterministic Mock"]
+    end
+
+    subgraph Storage["Data & Integrations"]
+        DB[("Prisma ORM\nSQLite (local) / PostgreSQL (prod)")]
+        MS["Microsoft Graph API\nOutlook + Teams + Entra ID"]
+    end
+
+    R --> CR & SE
+    P --> SE & MG
+    C --> SB & SE
+    S --> CR
+
+    CR --> DB
+    SE --> DB & MG
+    SB --> DB & MG
+    MG --> MS
+```
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| **Framework** | Next.js 16 (App Router, Turbopack), React 19, TypeScript 5 |
+| **Styling** | Tailwind CSS v4, Lucide React, Dark / Light theme toggle |
+| **Database** | Prisma ORM 6 with SQLite locally (PostgreSQL-compatible schema) |
+| **Calendar & Directory** | `@microsoft/microsoft-graph-client`, `@azure/identity` (Live or Mock mode) |
+| **Tooling** | ESLint 9, TypeScript strict mode, TSX script runner, GitHub Actions CI |
+
+---
+
+## Quick Start (Local Development)
+
+### Prerequisites
+- **Node.js** 20+ (tested on Node 22 / 24)
+- **npm** 10+
+
+### Setup
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/jp1821996/schedulerx-interview-engine.git
+cd schedulerx-interview-engine
+
+# 2. Install dependencies
+npm install
+
+# 3. Copy environment template (defaults to SQLite + Mock Graph Mode)
+cp .env.example .env
+
+# 4. Generate Prisma client, push schema, and seed sample loops
+npm run setup
+
+# 5. Start the development server
+npm run dev
+```
+
+Open **http://localhost:3000**.
+
+---
+
+## Demo Portals & Seeded Candidate Links
+
+| Portal | Route | Purpose |
+| :--- | :--- | :--- |
+| **Landing Page** | `/` | Overview & quick links to all portals |
+| **Recruiter Operations Hub** | `/recruiter` | Loop creation, feasibility scans, hot-swaps, panelist pool & onboarding |
+| **Panelist Availability** | `/panelist` | Outlook block overlay, co-panelist overlap guide, 1-click weekly template |
+| **Admin SLA Settings** | `/settings` | Tier 1 global scheduling defaults & policy toggles |
+| **1-on-1 Architecture Screen** | `/book/token-david-arch-1on1` | Single panelist (Alex Chen) |
+| **Multi-Panelist Overlap** | `/book/token-amina-panel-round` | Mutual overlap across Elena Rostova & Marcus Vance |
+| **Same-Day Sequential** | `/book/token-lucas-round1-seq` | Back-to-back contiguous rounds |
+| **Gate-Kept Multi-Stage** | `/book/token-sophia-stage2-people` | Stage 2 unlocked after prior stage clearance |
+
+> Tip: Candidate booking pages include a **Reset Stage** control to clear test bookings and re-test slot selection. Run `npm run db:seed` at any time to restore the full sample dataset.
+
+---
+
+## Scripts & Verification
+
+```bash
+npm run dev          # Start Next.js dev server
+npm run build        # Production build
+npm run start        # Start production server
+npm run typecheck    # Run TypeScript compiler check (tsc --noEmit)
+npm run lint         # Run ESLint across the repository
+npm run setup        # prisma generate && prisma db push && prisma db seed
+npm run db:seed      # Reset and re-seed sample interview data
+```
+
+Additional verification scripts in `scripts/`:
+
+```bash
+npx tsx scripts/verify-milestone-2.ts          # Core engine, saga rollback & outcome gating
+npx tsx scripts/verify-panelist-onboarding.ts  # Directory search, onboarding & deletion guards (requires dev server)
+npx tsx scripts/verify-http-routes.ts          # HTTP 200 smoke test across all routes (requires dev server)
+```
+
+---
+
+## Environment Variables
+
+See [`.env.example`](.env.example) for the complete template:
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | `file:./dev.db` | Prisma database connection string |
+| `GRAPH_MOCK_MODE` | `true` | Uses deterministic mock Outlook/Teams/Entra data when `true` |
+| `AZURE_TENANT_ID` | `""` | Azure Entra ID tenant ID (only for live Graph mode) |
+| `AZURE_CLIENT_ID` | `""` | Azure Entra ID app client ID (only for live Graph mode) |
+| `AZURE_CLIENT_SECRET` | `""` | Azure Entra ID app client secret (only for live Graph mode) |
+| `GRAPH_WEBHOOK_SECRET` | `change-me-in-production` | Shared secret for Graph webhook subscription validation |
+| `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` | Base URL for generated portal links |
+
+---
+
+## Project Structure
+
+```text
+├── .github/workflows/ci.yml      # GitHub Actions: typecheck, lint, build
+├── prisma/
+│   ├── schema.prisma             # 7 relational models (3-tier config, loops, stages, bookings)
+│   └── seed.ts                   # Deterministic sample dataset across all 4 loop formats
+├── scripts/
+│   ├── verify-milestone-2.ts     # Core engine & saga verification suite
+│   ├── verify-panelist-onboarding.ts
+│   └── verify-http-routes.ts
+└── src/
+    ├── app/
+    │   ├── api/                  # 11 REST route handlers
+    │   ├── book/[bookingToken]/  # Candidate self-serve booking portal
+    │   ├── panelist/             # Panelist availability & curation portal
+    │   ├── recruiter/            # Recruiter operations hub
+    │   └── settings/             # Tier 1 global configuration portal
+    ├── components/               # Reusable UI primitives, modal & roster drawer
+    └── lib/                      # Config resolver, scheduler, saga engine, Graph adapter
+```
+
+---
+
+## Known Limitations & Production Roadmap
+
+This project is intentionally packaged as a **zero-config local showcase** using SQLite and deterministic mock Graph data. Before deploying to production, the following hardening steps are required:
+
+- **Authentication & RBAC:** API routes (`/api/settings`, `/api/panelists`, `/api/candidate/reset`, `/api/stages`, `/api/loops`) currently have no session/role checks. Add Entra ID / NextAuth session enforcement and restrict or disable the demo reset endpoint in production.
+- **Webhook Signature Validation:** Verify incoming Microsoft Graph notifications' `clientState` against `GRAPH_WEBHOOK_SECRET` in `src/app/api/webhooks/microsoft-graph/route.ts`.
+- **Database Migration for Serverless Hosting:** SQLite (`file:./dev.db`) does not persist on serverless platforms like Vercel. Switch `provider = "postgresql"` in `prisma/schema.prisma` and connect a managed database (e.g., Neon or Supabase) for live cloud deployments.
+- **Live Microsoft Graph Permissions:** Configure `Calendars.ReadWrite`, `OnlineMeetings.ReadWrite`, and `User.Read.All` (optional, for directory search) application permissions with admin consent in Azure Entra ID.
+- **Prisma 7 Config Migration:** Move the seed configuration from `package.json#prisma` to `prisma.config.ts` prior to upgrading to Prisma 7.
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).

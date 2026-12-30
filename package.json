@@ -1,0 +1,52 @@
+{
+  "name": "schedulerx-interview-engine",
+  "version": "1.0.0",
+  "description": "Enterprise internal interview scheduling and calendar orchestration engine built with Next.js 16, Prisma, and Microsoft Graph API.",
+  "private": true,
+  "license": "MIT",
+  "author": "jp1821996",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jp1821996/schedulerx-interview-engine.git"
+  },
+  "homepage": "https://github.com/jp1821996/schedulerx-interview-engine#readme",
+  "bugs": {
+    "url": "https://github.com/jp1821996/schedulerx-interview-engine/issues"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "setup": "prisma generate && prisma db push && prisma db seed",
+    "db:seed": "prisma db seed"
+  },
+  "dependencies": {
+    "@azure/identity": "^4.14.0",
+    "@microsoft/microsoft-graph-client": "^3.0.7",
+    "@prisma/client": "^6.19.3",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.4.0",
+    "lucide-react": "^1.61.0",
+    "next": "16.4.2",
+    "prisma": "^6.19.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "tailwind-merge": "^3.7.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.2",
+    "tailwindcss": "^4",
+    "tsx": "^4.23.15",
+    "typescript": "^5"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  }
+}
