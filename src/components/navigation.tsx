@@ -85,8 +85,8 @@ export function Navigation() {
   }
 
   const navItems = [
-    { label: "Recruiter", fullLabel: "Recruiter Dashboard", href: "/recruiter", icon: Briefcase },
-    { label: "Panelist", fullLabel: "Panelist Availability", href: "/panelist", icon: Users },
+    { label: "Recruiter Hub", fullLabel: "Recruiter Dashboard", href: "/recruiter", icon: Briefcase },
+    { label: "Panelist Portal", fullLabel: "Panelist Availability", href: "/panelist", icon: Users },
   ];
 
   const isSettingsActive = pathname.startsWith("/settings");
@@ -123,71 +123,76 @@ export function Navigation() {
     <header className="sticky top-0 z-50 w-full border-b border-slate-800 bg-slate-950/80 backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-4 h-16">
-          {/* Logo & Compact Runtime Status */}
-          <div className="flex items-center gap-3 shrink-0 min-w-0">
-            <Link
-              href="/recruiter"
-              aria-label="SchedulerX Home"
-              className="h-9 w-9 shrink-0 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20"
-            >
-              <Calendar className="h-5 w-5 text-white" aria-hidden="true" />
-            </Link>
-            <div className="min-w-0 flex flex-col justify-center">
-              <Link href="/recruiter" className="text-base font-bold tracking-tight text-white flex items-center gap-2 whitespace-nowrap leading-tight">
-                <span>SchedulerX</span>
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/25 whitespace-nowrap">
-                  Enterprise
-                </span>
+          {/* Left Group: Brand Lockup + Primary Navigation */}
+          <div className="flex items-center gap-4 sm:gap-5 min-w-0">
+            {/* Logo & Compact Runtime Status */}
+            <div className="flex items-center gap-3 shrink-0 min-w-0">
+              <Link
+                href="/recruiter"
+                aria-label="SchedulerX Home"
+                className="h-9 w-9 shrink-0 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20"
+              >
+                <Calendar className="h-5 w-5 text-white" aria-hidden="true" />
               </Link>
-              <div className="h-4 flex items-center mt-0.5" role="status" aria-live="polite">
-                {session.isMockMode !== null && (
-                  <span
-                    className={`inline-flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap leading-none ${
-                      session.isMockMode ? "text-emerald-400" : "text-blue-400"
-                    }`}
-                  >
-                    <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
-                      <span
-                        className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                          session.isMockMode ? "bg-emerald-400" : "bg-blue-400"
-                        }`}
-                      />
-                      <span
-                        className={`relative inline-flex rounded-full h-1.5 w-1.5 ${
-                          session.isMockMode ? "bg-emerald-500" : "bg-blue-500"
-                        }`}
-                      />
-                    </span>
-                    <span>{session.isMockMode ? "Graph: Mock Mode" : "Graph: Live"}</span>
+              <div className="min-w-0 flex flex-col justify-center">
+                <Link href="/recruiter" className="text-base font-bold tracking-tight text-white flex items-center gap-2 whitespace-nowrap leading-tight">
+                  <span>SchedulerX</span>
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/25 whitespace-nowrap">
+                    Enterprise
                   </span>
-                )}
+                </Link>
+                <div className="h-4 flex items-center mt-0.5" role="status" aria-live="polite">
+                  {session.isMockMode !== null && (
+                    <span
+                      className={`inline-flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap leading-none ${
+                        session.isMockMode ? "text-emerald-400" : "text-blue-400"
+                      }`}
+                    >
+                      <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
+                        <span
+                          className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                            session.isMockMode ? "bg-emerald-400" : "bg-blue-400"
+                          }`}
+                        />
+                        <span
+                          className={`relative inline-flex rounded-full h-1.5 w-1.5 ${
+                            session.isMockMode ? "bg-emerald-500" : "bg-blue-500"
+                          }`}
+                        />
+                      </span>
+                      <span>{session.isMockMode ? "Graph: Mock Mode" : "Graph: Live"}</span>
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* Primary Navigation Links */}
-          <nav aria-label="Primary" className="flex items-center gap-1.5 shrink-0">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = pathname.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  title={item.fullLabel}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                    isActive
-                      ? "bg-blue-600 text-white shadow-md shadow-blue-600/30"
-                      : "text-slate-300 hover:text-white hover:bg-slate-800/60"
-                  }`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="hidden sm:inline">{item.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
+            <div className="h-6 w-px bg-slate-800 shrink-0 hidden sm:block" aria-hidden="true" />
+
+            {/* Primary Navigation Links */}
+            <nav aria-label="Primary" className="flex items-center gap-1.5 shrink-0">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    title={item.fullLabel}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                      isActive
+                        ? "bg-blue-600 text-white shadow-md shadow-blue-600/30"
+                        : "text-slate-300 hover:text-white hover:bg-slate-800/60"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="hidden sm:inline">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
 
           {/* Right Utilities Cluster */}
           <div className="flex items-center gap-2 shrink-0">
