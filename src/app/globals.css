@@ -357,6 +357,8 @@ body {
 [data-theme="light"] .bg-blue-600 .text-white,
 [data-theme="light"] .bg-blue-600 span.text-white,
 [data-theme="light"] .bg-blue-600 svg.text-white,
+[data-theme="light"] .bg-gradient-to-tr svg.text-white,
+[data-theme="light"] .bg-gradient-to-tr .text-white,
 [data-theme="light"] button.bg-blue-600,
 [data-theme="light"] button.bg-blue-600 span:not([class*="text-blue-"]),
 [data-theme="light"] button.bg-blue-600 svg,
