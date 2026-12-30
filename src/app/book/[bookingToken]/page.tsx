@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo, Suspense } from "react";
+import { useEffect, useState, useMemo, useRef, Suspense } from "react";
 import { useParams } from "next/navigation";
 import {
   Calendar,
@@ -100,6 +100,7 @@ function BookingPageContent() {
     }
   });
   const [notification, setNotification] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const userSelectedTimezoneRef = useRef(false);
 
   const availableTimezones = useMemo(() => {
     const list = [...COMMON_TIMEZONES];
@@ -127,7 +128,7 @@ function BookingPageContent() {
         if (!active) return;
         if (json.success) {
           setData(json);
-          if (json.loop?.targetTimezone) {
+          if (json.loop?.targetTimezone && !userSelectedTimezoneRef.current) {
             setTargetTimezone(json.loop.targetTimezone);
           }
         } else {
@@ -153,7 +154,7 @@ function BookingPageContent() {
       const json = await res.json();
       if (json.success) {
         setData(json);
-        if (json.loop?.targetTimezone) {
+        if (json.loop?.targetTimezone && !userSelectedTimezoneRef.current) {
           setTargetTimezone(json.loop.targetTimezone);
         }
       } else {
@@ -246,6 +247,8 @@ function BookingPageContent() {
         if (resData.success) {
           setNotification({ type: "success", text: "Interview rescheduled successfully!" });
           setIsRescheduling(false);
+          setSelectedSlot(null);
+          setRescheduleReason("");
           await loadSlots();
         } else {
           setNotification({ type: "error", text: resData.error || "Rescheduling failed." });
@@ -268,6 +271,8 @@ function BookingPageContent() {
         const resData = await res.json();
         if (resData.success) {
           setNotification({ type: "success", text: "Interview confirmed! Microsoft Teams invitation sent." });
+          setSelectedSlot(null);
+          setCandidateNotes("");
           await loadSlots();
         } else {
           setNotification({ type: "error", text: resData.error || "Booking failed." });
@@ -350,7 +355,10 @@ function BookingPageContent() {
             <select
               id="timezone-select"
               value={targetTimezone}
-              onChange={(e) => setTargetTimezone(e.target.value)}
+              onChange={(e) => {
+                userSelectedTimezoneRef.current = true;
+                setTargetTimezone(e.target.value);
+              }}
               className="bg-slate-950 border border-slate-700 text-white text-xs rounded-lg px-2.5 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 cursor-pointer"
             >
               {availableTimezones.map((tz) => (

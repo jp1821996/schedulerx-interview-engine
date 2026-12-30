@@ -33,6 +33,23 @@ export interface ICalendarService {
   searchDirectoryUsers(query: string): Promise<DirectoryUser[]>;
 }
 
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function normalizeGraphDateTime(raw: string): string {
+  const trimmed = raw.trim();
+  if (/(Z|[+-]\d{2}:\d{2})$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return `${trimmed}Z`;
+}
+
 // -------------------------------------------------------------
 // LIVE MICROSOFT GRAPH IMPLEMENTATION (Azure Entra ID App-level)
 // -------------------------------------------------------------
@@ -79,11 +96,14 @@ class LiveMicrosoftGraphService implements ICalendarService {
 
       for (const item of scheduleData) {
         const status = (item.status || "busy").toLowerCase() as OutlookScheduleItem["status"];
-        const startStr = item.start?.dateTime ? `${item.start.dateTime}Z` : startTimeUTC;
-        const endStr = item.end?.dateTime ? `${item.end.dateTime}Z` : endTimeUTC;
+        const startStr = item.start?.dateTime ? normalizeGraphDateTime(item.start.dateTime) : startTimeUTC;
+        const endStr = item.end?.dateTime ? normalizeGraphDateTime(item.end.dateTime) : endTimeUTC;
 
         const startDate = new Date(startStr);
         const endDate = new Date(endStr);
+        if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+          continue;
+        }
         const durationHours = (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60);
         const isAllDay = durationHours >= 23.5;
 
@@ -133,7 +153,7 @@ class LiveMicrosoftGraphService implements ICalendarService {
       subject: params.subject,
       body: {
         contentType: "HTML",
-        content: params.descriptionHtml || `<p>Internal Technical Interview: ${params.subject}</p>`,
+        content: params.descriptionHtml || `<p>Internal Technical Interview: ${escapeHtml(params.subject)}</p>`,
       },
       start: {
         dateTime: params.startTimeUTC,
@@ -178,27 +198,20 @@ class LiveMicrosoftGraphService implements ICalendarService {
   }
 
   async searchDirectoryUsers(query: string): Promise<DirectoryUser[]> {
-    try {
-      const sanitized = query.trim().replace(/'/g, "''");
-      if (!sanitized) return [];
+    const trimmed = query.trim();
+    if (!trimmed) return [];
 
-      const filter = `startswith(displayName, '${sanitized}') or startswith(mail, '${sanitized}') or startswith(userPrincipalName, '${sanitized}')`;
-      const response = await this.client
-        .api("/users")
-        .filter(filter)
-        .top(8)
-        .select("id,displayName,mail,userPrincipalName,jobTitle,department")
-        .get();
-
-      const users: DirectoryUser[] = (response.value || []).map(
-        (u: {
-          id: string;
-          displayName?: string | null;
-          mail?: string | null;
-          userPrincipalName: string;
-          jobTitle?: string | null;
-          department?: string | null;
-        }) => ({
+    const mapUsers = (
+      raw: {
+        id: string;
+        displayName?: string | null;
+        mail?: string | null;
+        userPrincipalName: string;
+        jobTitle?: string | null;
+        department?: string | null;
+      }[]
+    ): DirectoryUser[] =>
+      raw.map((u) => ({
         id: u.id,
         displayName: u.displayName || u.userPrincipalName,
         mail: u.mail || null,
@@ -209,10 +222,36 @@ class LiveMicrosoftGraphService implements ICalendarService {
         avatarUrl: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(u.displayName || u.userPrincipalName)}`,
       }));
 
-      return users;
-    } catch (error) {
-      console.warn("[LiveGraph] searchDirectoryUsers failed, falling back gracefully:", error);
-      return [];
+    // Attempt Entra ID $search first (matches surnames / substrings via ConsistencyLevel: eventual)
+    try {
+      const searchSanitized = trimmed.replace(/"/g, "");
+      const searchClause = `"displayName:${searchSanitized}" OR "mail:${searchSanitized}" OR "userPrincipalName:${searchSanitized}"`;
+      const response = await this.client
+        .api("/users")
+        .header("ConsistencyLevel", "eventual")
+        .query({ $search: searchClause, $count: "true" })
+        .top(8)
+        .select("id,displayName,mail,userPrincipalName,jobTitle,department")
+        .get();
+
+      return mapUsers(response.value || []);
+    } catch {
+      // Fallback to OData startswith filter if tenant disables $search
+      try {
+        const sanitized = trimmed.replace(/'/g, "''");
+        const filter = `startswith(displayName, '${sanitized}') or startswith(mail, '${sanitized}') or startswith(userPrincipalName, '${sanitized}')`;
+        const response = await this.client
+          .api("/users")
+          .filter(filter)
+          .top(8)
+          .select("id,displayName,mail,userPrincipalName,jobTitle,department")
+          .get();
+
+        return mapUsers(response.value || []);
+      } catch (error) {
+        console.warn("[LiveGraph] searchDirectoryUsers failed, falling back gracefully:", error);
+        return [];
+      }
     }
   }
 }
@@ -341,11 +380,13 @@ class MockMicrosoftGraphService implements ICalendarService {
           }
           const absHash = Math.abs(hash);
           const startHour = (absHash % 4) + 6; // 6, 7, 8, or 9 UTC
+          const startHH = String(startHour).padStart(2, "0");
+          const endHH = String(startHour + 1).padStart(2, "0");
           if (dayOfWeek === 2 || dayOfWeek === 4) {
             items.push({
               status: "busy",
-              start: `${dateStr}T0${startHour}:00:00.000Z`,
-              end: `${dateStr}T0${startHour + 1}:30:00.000Z`,
+              start: `${dateStr}T${startHH}:00:00.000Z`,
+              end: `${dateStr}T${endHH}:30:00.000Z`,
               subject: "Architecture & Design Review",
             });
           }

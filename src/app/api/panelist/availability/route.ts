@@ -10,10 +10,16 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const panelistId = searchParams.get("panelistId");
 
-    // If no panelistId, list all panelists
+    // If no panelistId, list all active panelists (including recruiters/admins opted into interviewing)
     if (!panelistId) {
       const panelists = await prisma.user.findMany({
-        where: { role: "PANELIST" },
+        where: {
+          OR: [
+            { role: "PANELIST" },
+            { weeklyTemplateJson: { not: null } },
+            { assignedStages: { some: {} } },
+          ],
+        },
         select: {
           id: true,
           name: true,
@@ -34,15 +40,55 @@ export async function GET(req: Request) {
 
     const panelist = await prisma.user.findUnique({
       where: { id: panelistId },
-      include: {
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        title: true,
+        department: true,
+        timezone: true,
+        avatarUrl: true,
+        customMaxInterviewsPerDay: true,
+        customMaxInterviewsPerWeek: true,
+        customBufferMinutes: true,
+        treatTentativeAsBusy: true,
+        weeklyTemplateJson: true,
         assignedStages: {
           include: {
             stage: {
               include: {
                 loop: true,
-                panelists: { include: { panelist: true } },
+                panelists: {
+                  include: {
+                    panelist: {
+                      select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                        title: true,
+                        department: true,
+                        timezone: true,
+                        avatarUrl: true,
+                        customMaxInterviewsPerDay: true,
+                        customMaxInterviewsPerWeek: true,
+                        customBufferMinutes: true,
+                        treatTentativeAsBusy: true,
+                        weeklyTemplateJson: true,
+                      },
+                    },
+                  },
+                },
                 markedWindows: true,
-                bookings: true,
+                bookings: {
+                  select: {
+                    id: true,
+                    attemptNumber: true,
+                    startTime: true,
+                    endTime: true,
+                    status: true,
+                  },
+                },
               },
             },
           },
@@ -128,6 +174,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: "Stage not found." }, { status: 404 });
     }
 
+    const assignment = stage.panelists.find((sp) => sp.panelistId === panelistId);
+    if (!assignment) {
+      return NextResponse.json(
+        { success: false, error: "Panelist is not assigned to this interview stage." },
+        { status: 403 }
+      );
+    }
+
     // 1. One-click Apply Weekly Template (Edge Case 2)
     if (action === "apply_template") {
       const panelist = await prisma.user.findUnique({ where: { id: panelistId } });
@@ -138,8 +192,19 @@ export async function POST(req: Request) {
         );
       }
 
-      const templateBlocks: { dayOfWeek: number; startHour: number; startMinute: number; endHour: number; endMinute: number }[] =
-        JSON.parse(panelist.weeklyTemplateJson);
+      let templateBlocks: { dayOfWeek: number; startHour: number; startMinute: number; endHour: number; endMinute: number }[];
+      try {
+        const parsed = JSON.parse(panelist.weeklyTemplateJson);
+        if (!Array.isArray(parsed)) {
+          throw new Error("Template must be an array.");
+        }
+        templateBlocks = parsed;
+      } catch {
+        return NextResponse.json(
+          { success: false, error: "Stored weekly template JSON is invalid." },
+          { status: 400 }
+        );
+      }
 
       const generatedWindows: { startTime: Date; endTime: Date }[] = [];
       const current = new Date(stage.loop.dateRangeStart);
@@ -216,6 +281,28 @@ export async function POST(req: Request) {
     }
 
     // 2. Manual Curated Slot Submission
+    if (!Array.isArray(windows)) {
+      return NextResponse.json(
+        { success: false, error: "windows must be an array." },
+        { status: 400 }
+      );
+    }
+
+    const parsedWindows: { startTime: Date; endTime: Date }[] = [];
+    for (const w of windows) {
+      const startTime = new Date(w.startTime);
+      const endTime = new Date(w.endTime);
+      if (Number.isNaN(startTime.getTime()) || Number.isNaN(endTime.getTime()) || endTime <= startTime) {
+        return NextResponse.json(
+          { success: false, error: "Each availability window must have valid startTime and endTime (end > start)." },
+          { status: 400 }
+        );
+      }
+      parsedWindows.push({ startTime, endTime });
+    }
+
+    const hasWindows = parsedWindows.length > 0;
+
     await prisma.$transaction(async (tx) => {
       // Clear previous marked windows
       await tx.panelistMarkedWindow.deleteMany({
@@ -223,42 +310,56 @@ export async function POST(req: Request) {
       });
 
       // Insert manually curated windows
-      for (const w of windows) {
+      for (const w of parsedWindows) {
         await tx.panelistMarkedWindow.create({
           data: {
             stageId,
             panelistId,
-            startTime: new Date(w.startTime),
-            endTime: new Date(w.endTime),
+            startTime: w.startTime,
+            endTime: w.endTime,
             isTemplateApplied: false,
           },
         });
       }
 
-      // Mark panelist as submitted
+      // Mark submission status accurately (0 windows clears submission)
       await tx.stagePanelist.updateMany({
         where: { stageId, panelistId },
-        data: { hasSubmittedSlots: true },
+        data: { hasSubmittedSlots: hasWindows },
       });
 
-      // Check if all panelists on this stage have submitted
-      const allSPs = await tx.stagePanelist.findMany({ where: { stageId } });
-      const allSubmitted = allSPs.every((sp) => sp.panelistId === panelistId || sp.hasSubmittedSlots);
-      if (allSubmitted && stage.status === "AWAITING_PANELIST_SLOTS") {
+      if (hasWindows) {
+        // Check if all panelists on this stage have submitted
+        const allSPs = await tx.stagePanelist.findMany({ where: { stageId } });
+        const allSubmitted = allSPs.every((sp) => sp.panelistId === panelistId || sp.hasSubmittedSlots);
+        if (allSubmitted && stage.status === "AWAITING_PANELIST_SLOTS") {
+          await tx.interviewStage.update({
+            where: { id: stageId },
+            data: { status: "READY_FOR_CANDIDATE" },
+          });
+          await tx.interviewLoop.update({
+            where: { id: stage.loopId },
+            data: { status: "READY_FOR_CANDIDATE" },
+          });
+        }
+      } else if (stage.status === "READY_FOR_CANDIDATE") {
+        // Clearing all offered slots reverts stage back to awaiting slots
         await tx.interviewStage.update({
           where: { id: stageId },
-          data: { status: "READY_FOR_CANDIDATE" },
+          data: { status: "AWAITING_PANELIST_SLOTS" },
         });
         await tx.interviewLoop.update({
           where: { id: stage.loopId },
-          data: { status: "READY_FOR_CANDIDATE" },
+          data: { status: "AWAITING_PANELIST_SLOTS" },
         });
       }
     });
 
     return NextResponse.json({
       success: true,
-      message: `Successfully saved ${windows.length} curated availability windows.`,
+      message: hasWindows
+        ? `Successfully saved ${parsedWindows.length} curated availability windows.`
+        : "Availability cleared. Stage reverted to awaiting panelist slots.",
     });
   } catch (error: unknown) {
     return NextResponse.json(
@@ -277,14 +378,55 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ success: false, error: "panelistId is required." }, { status: 400 });
     }
 
+    const dataToUpdate: {
+      customMaxInterviewsPerDay?: number;
+      customMaxInterviewsPerWeek?: number;
+      customBufferMinutes?: number;
+      treatTentativeAsBusy?: boolean;
+    } = {};
+
+    if (customMaxInterviewsPerDay !== undefined) {
+      const val = Number(customMaxInterviewsPerDay);
+      if (!Number.isFinite(val) || val < 1 || val > 10) {
+        return NextResponse.json({ success: false, error: "customMaxInterviewsPerDay must be between 1 and 10." }, { status: 400 });
+      }
+      dataToUpdate.customMaxInterviewsPerDay = Math.round(val);
+    }
+
+    if (customMaxInterviewsPerWeek !== undefined) {
+      const val = Number(customMaxInterviewsPerWeek);
+      if (!Number.isFinite(val) || val < 1 || val > 40) {
+        return NextResponse.json({ success: false, error: "customMaxInterviewsPerWeek must be between 1 and 40." }, { status: 400 });
+      }
+      dataToUpdate.customMaxInterviewsPerWeek = Math.round(val);
+    }
+
+    if (
+      dataToUpdate.customMaxInterviewsPerDay !== undefined &&
+      dataToUpdate.customMaxInterviewsPerWeek !== undefined &&
+      dataToUpdate.customMaxInterviewsPerWeek < dataToUpdate.customMaxInterviewsPerDay
+    ) {
+      return NextResponse.json(
+        { success: false, error: "customMaxInterviewsPerWeek cannot be less than customMaxInterviewsPerDay." },
+        { status: 400 }
+      );
+    }
+
+    if (customBufferMinutes !== undefined) {
+      const val = Number(customBufferMinutes);
+      if (!Number.isFinite(val) || val < 0 || val > 60) {
+        return NextResponse.json({ success: false, error: "customBufferMinutes must be between 0 and 60." }, { status: 400 });
+      }
+      dataToUpdate.customBufferMinutes = Math.round(val);
+    }
+
+    if (treatTentativeAsBusy !== undefined) {
+      dataToUpdate.treatTentativeAsBusy = Boolean(treatTentativeAsBusy);
+    }
+
     const updated = await prisma.user.update({
       where: { id: panelistId },
-      data: {
-        customMaxInterviewsPerDay: customMaxInterviewsPerDay !== undefined ? Number(customMaxInterviewsPerDay) : undefined,
-        customMaxInterviewsPerWeek: customMaxInterviewsPerWeek !== undefined ? Number(customMaxInterviewsPerWeek) : undefined,
-        customBufferMinutes: customBufferMinutes !== undefined ? Number(customBufferMinutes) : undefined,
-        treatTentativeAsBusy: treatTentativeAsBusy !== undefined ? Boolean(treatTentativeAsBusy) : undefined,
-      },
+      data: dataToUpdate,
     });
 
     return NextResponse.json({ success: true, user: updated });

@@ -293,7 +293,6 @@ function RecruiterDashboardContent() {
   // Handle New Loop Submission
   async function submitCreateLoop(e: React.FormEvent) {
     e.preventDefault();
-    if (!loops[0]?.recruiter?.id && allPanelists.length === 0) return;
 
     try {
       setActionLoading(true);
@@ -304,7 +303,7 @@ function RecruiterDashboardContent() {
           ...newLoop,
           dateRangeStart: `${newLoop.dateRangeStart}T00:00:00.000Z`,
           dateRangeEnd: `${newLoop.dateRangeEnd}T23:59:59.999Z`,
-          recruiterId: loops[0]?.recruiter?.id || allPanelists[0]?.id,
+          recruiterId: loops[0]?.recruiter?.id,
         }),
       });
 
@@ -827,8 +826,11 @@ function RecruiterDashboardContent() {
                           <button
                             onClick={() => {
                               setCollisionModalStage(stage);
+                              setSwapNewPanelistId("");
                               if (stage.panelists.length > 0) {
                                 setSwapOldPanelistId(stage.panelists[0].panelistId);
+                              } else {
+                                setSwapOldPanelistId("");
                               }
                             }}
                             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 text-xs font-semibold border border-amber-500/25 transition-colors"
@@ -1096,11 +1098,13 @@ function RecruiterDashboardContent() {
                       className="w-full p-1.5 rounded bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                     >
                       <option value="">Select Panelist...</option>
-                      {allPanelists.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({p.title || p.department})
-                        </option>
-                      ))}
+                      {allPanelists
+                        .filter((p) => !collisionModalStage.panelists.some((sp) => sp.panelistId === p.id))
+                        .map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} ({p.title || p.department})
+                          </option>
+                        ))}
                     </select>
                   </div>
                 </div>

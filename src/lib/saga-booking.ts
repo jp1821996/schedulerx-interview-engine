@@ -1,7 +1,30 @@
 import { prisma } from "./prisma";
 import { resolveConfig } from "./config-resolver";
 import { calendarService } from "./microsoft-graph";
+import { mergeIntervals } from "./scheduler";
 import { BookingCreationResult, ContiguousRound, getErrorMessage } from "./types";
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getUtcWeekStartKey(date: Date): { key: string; start: Date; end: Date } {
+  const start = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const day = start.getUTCDay();
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  start.setUTCDate(start.getUTCDate() + diffToMonday);
+  start.setUTCHours(0, 0, 0, 0);
+
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + 6);
+  end.setUTCHours(23, 59, 59, 999);
+  return { key: start.toISOString().split("T")[0], start, end };
+}
 
 /**
  * 2-PHASE SAGA BOOKING ORCHESTRATOR
@@ -13,12 +36,15 @@ export async function bookStageSlot(params: {
   startTimeUTC: string;
   endTimeUTC: string;
   candidateNotes?: string;
+  replaceBookingId?: string;
+  rescheduleReason?: string;
 }): Promise<BookingCreationResult> {
   const stage = await prisma.interviewStage.findUnique({
     where: { id: params.stageId },
     include: {
       loop: { include: { recruiter: true } },
       panelists: { include: { panelist: true } },
+      markedWindows: true,
       bookings: true,
     },
   });
@@ -27,9 +53,21 @@ export async function bookStageSlot(params: {
     return { success: false, bookingIds: [], teamsMeetingUrls: [], error: "Stage not found." };
   }
 
+  if (stage.status === "LOCKED") {
+    return { success: false, bookingIds: [], teamsMeetingUrls: [], error: "This interview stage is currently locked." };
+  }
+
+  if (stage.status === "COMPLETED_PASSED" || stage.status === "COMPLETED_REJECTED") {
+    return { success: false, bookingIds: [], teamsMeetingUrls: [], error: "This interview stage has already been completed." };
+  }
+
   const loop = stage.loop;
   const panelistUsers = stage.panelists.map((sp) => sp.panelist);
   const panelistEmails = panelistUsers.map((p) => p.email);
+
+  if (panelistUsers.length === 0) {
+    return { success: false, bookingIds: [], teamsMeetingUrls: [], error: "No panelists are assigned to this stage." };
+  }
 
   const config = await resolveConfig({
     stageId: stage.id,
@@ -39,8 +77,20 @@ export async function bookStageSlot(params: {
 
   const slotStart = new Date(params.startTimeUTC);
   const slotEnd = new Date(params.endTimeUTC);
+  if (Number.isNaN(slotStart.getTime()) || Number.isNaN(slotEnd.getTime()) || slotEnd <= slotStart) {
+    return { success: false, bookingIds: [], teamsMeetingUrls: [], error: "Invalid interview start or end time." };
+  }
 
-  // 1. Lead Time Verification (Edge Case 13)
+  // 1. Date Range & Lead Time Verification (Edge Case 13)
+  if (slotStart.getTime() < loop.dateRangeStart.getTime() || slotEnd.getTime() > loop.dateRangeEnd.getTime()) {
+    return {
+      success: false,
+      bookingIds: [],
+      teamsMeetingUrls: [],
+      error: "Selected time falls outside the allowed interview loop date range.",
+    };
+  }
+
   const minLeadTimeMs = config.minBookingLeadTimeHours * 60 * 60 * 1000;
   if (slotStart.getTime() < Date.now() + minLeadTimeMs) {
     return {
@@ -51,19 +101,47 @@ export async function bookStageSlot(params: {
     };
   }
 
-  // 2. Just-In-Time (JIT) Race-Condition Graph getSchedule Verification (Edge Case 8)
+  // 1b. Curated Availability Coverage Check (unless Outlook fallback override is enabled)
+  if (!config.allowOutlookFallback) {
+    for (const panelist of panelistUsers) {
+      const mergedWindows = mergeIntervals(
+        stage.markedWindows
+          .filter((w) => w.panelistId === panelist.id)
+          .map((w) => ({ start: w.startTime, end: w.endTime }))
+      );
+      const isCovered = mergedWindows.some(
+        (w) => w.start.getTime() <= slotStart.getTime() && w.end.getTime() >= slotEnd.getTime()
+      );
+      if (!isCovered) {
+        return {
+          success: false,
+          bookingIds: [],
+          teamsMeetingUrls: [],
+          error: `Selected slot is outside ${panelist.name}'s marked availability windows.`,
+        };
+      }
+    }
+  }
+
+  const bufferMs = config.bufferMinutes * 60 * 1000;
+  const bufferedStart = new Date(slotStart.getTime() - bufferMs);
+  const bufferedEnd = new Date(slotEnd.getTime() + bufferMs);
+  const slotDayKey = slotStart.toISOString().split("T")[0];
+  const weekBounds = getUtcWeekStartKey(slotStart);
+
+  // 2. Just-In-Time (JIT) Race-Condition Graph + DB Verification (with buffers & fatigue caps)
   for (const panelist of panelistUsers) {
     const liveOutlook = await calendarService.getUserSchedule(
       panelist.email,
-      slotStart.toISOString(),
-      slotEnd.toISOString(),
+      bufferedStart.toISOString(),
+      bufferedEnd.toISOString(),
       config
     );
 
     for (const evt of liveOutlook) {
       const evStart = new Date(evt.start).getTime();
       const evEnd = new Date(evt.end).getTime();
-      if (Math.max(slotStart.getTime(), evStart) < Math.min(slotEnd.getTime(), evEnd)) {
+      if (Math.max(bufferedStart.getTime(), evStart) < Math.min(bufferedEnd.getTime(), evEnd)) {
         return {
           success: false,
           bookingIds: [],
@@ -71,6 +149,48 @@ export async function bookStageSlot(params: {
           error: `Double-booking race prevented: Panelist ${panelist.name} received a conflicting calendar event in Outlook just moments ago.`,
         };
       }
+    }
+
+    const panelistBookings = await prisma.booking.findMany({
+      where: {
+        id: params.replaceBookingId ? { not: params.replaceBookingId } : undefined,
+        stage: { panelists: { some: { panelistId: panelist.id } } },
+        status: "CONFIRMED",
+        endTime: { gte: weekBounds.start },
+        startTime: { lte: weekBounds.end },
+      },
+    });
+
+    for (const b of panelistBookings) {
+      if (Math.max(bufferedStart.getTime(), b.startTime.getTime()) < Math.min(bufferedEnd.getTime(), b.endTime.getTime())) {
+        return {
+          success: false,
+          bookingIds: [],
+          teamsMeetingUrls: [],
+          error: `Double-booking prevented: Panelist ${panelist.name} already has a confirmed interview overlapping this slot (including buffer).`,
+        };
+      }
+    }
+
+    const sameDayCount = panelistBookings.filter(
+      (b) => b.startTime.toISOString().split("T")[0] === slotDayKey
+    ).length;
+    if (sameDayCount >= config.maxInterviewsPerDay) {
+      return {
+        success: false,
+        bookingIds: [],
+        teamsMeetingUrls: [],
+        error: `Panelist ${panelist.name} has reached their daily interview limit (${config.maxInterviewsPerDay}/day).`,
+      };
+    }
+
+    if (panelistBookings.length >= config.maxInterviewsPerWeek) {
+      return {
+        success: false,
+        bookingIds: [],
+        teamsMeetingUrls: [],
+        error: `Panelist ${panelist.name} has reached their weekly interview limit (${config.maxInterviewsPerWeek}/week).`,
+      };
     }
   }
 
@@ -84,7 +204,7 @@ export async function bookStageSlot(params: {
       subject: `${loop.candidateName} — ${stage.title}`,
       startTimeUTC: params.startTimeUTC,
       endTimeUTC: params.endTimeUTC,
-      descriptionHtml: `<p>Technical Interview with <strong>${loop.candidateName}</strong> for <em>${loop.title}</em>.</p>`,
+      descriptionHtml: `<p>Technical Interview with <strong>${escapeHtml(loop.candidateName)}</strong> for <em>${escapeHtml(loop.title)}</em> (${escapeHtml(stage.title)}).</p>`,
     });
 
     eventId = teamsMeeting.eventId;
@@ -103,6 +223,16 @@ export async function bookStageSlot(params: {
     const existingAttempts = stage.bookings.length;
 
     const booking = await prisma.$transaction(async (tx) => {
+      if (params.replaceBookingId) {
+        await tx.booking.update({
+          where: { id: params.replaceBookingId },
+          data: {
+            status: "RESCHEDULED",
+            cancelReason: params.rescheduleReason || "Rescheduled",
+          },
+        });
+      }
+
       // Re-verify no other booking was confirmed for this stage in this transaction
       const existingConfirmed = await tx.booking.findFirst({
         where: {
@@ -158,7 +288,14 @@ export async function bookStageSlot(params: {
   } catch (dbError: unknown) {
     // SAGA COMPENSATION: Roll back created Teams event
     console.error("[Saga] DB transaction failed, rolling back Teams event:", eventId);
-    await calendarService.cancelMeetingEvent(loop.recruiter.email, eventId, "Booking aborted due to race condition");
+    const cancelled = await calendarService.cancelMeetingEvent(
+      loop.recruiter.email,
+      eventId,
+      "Booking aborted due to race condition"
+    );
+    if (!cancelled) {
+      console.error("[Saga] WARNING: Failed to roll back orphaned Teams event:", eventId);
+    }
 
     return {
       success: false,
@@ -193,6 +330,19 @@ export async function bookSequentialChain(params: {
   const round1 = params.rounds[0];
   const round2 = params.rounds[1];
 
+  const config = await resolveConfig({ stageId: round1.stageId, loopId: loop.id });
+  const r1End = new Date(round1.endTime).getTime();
+  const r2Start = new Date(round2.startTime).getTime();
+  const maxGapMs = config.maxSequentialGapMinutes * 60 * 1000;
+  if (Number.isNaN(r1End) || Number.isNaN(r2Start) || r2Start < r1End || r2Start - r1End > maxGapMs) {
+    return {
+      success: false,
+      bookingIds: [],
+      teamsMeetingUrls: [],
+      error: `Round 2 must start within 0-${config.maxSequentialGapMinutes} minutes after Round 1 ends.`,
+    };
+  }
+
   // Phase 1: Book Round 1
   const result1 = await bookStageSlot({
     stageId: round1.stageId,
@@ -224,11 +374,14 @@ export async function bookSequentialChain(params: {
 
     if (r1Booking) {
       if (r1Booking.outlookEventId) {
-        await calendarService.cancelMeetingEvent(
+        const cancelled = await calendarService.cancelMeetingEvent(
           loop.recruiter.email,
           r1Booking.outlookEventId,
           "Saga Rollback: Subsequent contiguous round failed to schedule."
         );
+        if (!cancelled) {
+          console.error("[SagaRollback] WARNING: Failed to cancel Round 1 Teams event:", r1Booking.outlookEventId);
+        }
       }
 
       await prisma.$transaction([
@@ -323,31 +476,28 @@ export async function rescheduleStageBooking(params: {
     }
   }
 
-  // Cancel old Outlook event
-  if (currentBooking.outlookEventId) {
-    await calendarService.cancelMeetingEvent(
-      loop.recruiter.email,
-      currentBooking.outlookEventId,
-      params.rescheduleReason || "Rescheduled by candidate"
-    );
-  }
-
-  // Mark old booking as RESCHEDULED
-  await prisma.booking.update({
-    where: { id: currentBooking.id },
-    data: {
-      status: "RESCHEDULED",
-      cancelReason: params.rescheduleReason || "Rescheduled",
-    },
-  });
-
-  // Book new slot
-  return bookStageSlot({
+  // Non-destructive reschedule: book & commit new slot BEFORE cancelling the old Outlook event
+  const result = await bookStageSlot({
     stageId: stage.id,
     startTimeUTC: params.newStartTimeUTC,
     endTimeUTC: params.newEndTimeUTC,
     candidateNotes: `Rescheduled from ${currentBooking.startTime.toISOString()}. Reason: ${params.rescheduleReason || "N/A"}`,
+    replaceBookingId: currentBooking.id,
+    rescheduleReason: params.rescheduleReason || "Rescheduled",
   });
+
+  if (result.success && currentBooking.outlookEventId) {
+    const cancelled = await calendarService.cancelMeetingEvent(
+      loop.recruiter.email,
+      currentBooking.outlookEventId,
+      params.rescheduleReason || "Rescheduled by candidate"
+    );
+    if (!cancelled) {
+      console.warn("[Reschedule] WARNING: New slot booked, but failed to delete old Outlook event:", currentBooking.outlookEventId);
+    }
+  }
+
+  return result;
 }
 
 /**
@@ -404,6 +554,8 @@ export async function recordInterviewOutcome(params: {
       break;
   }
 
+  const eventsToCancel: string[] = [];
+
   await prisma.$transaction(async (tx) => {
     // 1. Update current stage
     await tx.interviewStage.update({
@@ -439,11 +591,7 @@ export async function recordInterviewOutcome(params: {
         for (const b of laterStage.bookings) {
           if (b.status === "CONFIRMED") {
             if (b.outlookEventId) {
-              await calendarService.cancelMeetingEvent(
-                loop.recruiter.email,
-                b.outlookEventId,
-                `Cancelled due to Round ${stage.stageOrder} No-Show.`
-              );
+              eventsToCancel.push(b.outlookEventId);
             }
             await tx.booking.update({
               where: { id: b.id },
@@ -461,6 +609,18 @@ export async function recordInterviewOutcome(params: {
       }
     }
   });
+
+  // Cancel external Outlook events AFTER the DB transaction commits
+  for (const evtId of eventsToCancel) {
+    const cancelled = await calendarService.cancelMeetingEvent(
+      loop.recruiter.email,
+      evtId,
+      `Cancelled due to Round ${stage.stageOrder} No-Show.`
+    );
+    if (!cancelled) {
+      console.warn("[Outcome] WARNING: Failed to cancel dependent Outlook event:", evtId);
+    }
+  }
 
   return { success: true, message: `Stage outcome updated to ${nextStageStatus}.` };
 }

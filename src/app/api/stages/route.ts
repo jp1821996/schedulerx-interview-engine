@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { recordInterviewOutcome } from "@/lib/saga-booking";
+import { calendarService } from "@/lib/microsoft-graph";
 import { getErrorMessage } from "@/lib/types";
 
 export async function PATCH(req: Request) {
@@ -31,6 +32,43 @@ export async function PATCH(req: Request) {
         );
       }
 
+      if (oldPanelistId === newPanelistId) {
+        return NextResponse.json(
+          { success: false, error: "Replacement panelist must be different from the current panelist." },
+          { status: 400 }
+        );
+      }
+
+      const stage = await prisma.interviewStage.findUnique({
+        where: { id: stageId },
+        include: {
+          loop: { include: { recruiter: true } },
+          panelists: true,
+          bookings: { where: { status: "CONFIRMED" } },
+        },
+      });
+
+      if (!stage) {
+        return NextResponse.json({ success: false, error: "Stage not found." }, { status: 404 });
+      }
+
+      const oldAssignment = stage.panelists.find((sp) => sp.panelistId === oldPanelistId);
+      if (!oldAssignment) {
+        return NextResponse.json(
+          { success: false, error: "Original panelist is not assigned to this stage." },
+          { status: 404 }
+        );
+      }
+
+      if (stage.panelists.some((sp) => sp.panelistId === newPanelistId)) {
+        return NextResponse.json(
+          { success: false, error: "Replacement panelist is already assigned to this stage." },
+          { status: 409 }
+        );
+      }
+
+      const eventsToCancel: string[] = [];
+
       await prisma.$transaction(async (tx) => {
         // Delete old stage assignment and old marked windows
         await tx.stagePanelist.deleteMany({
@@ -40,26 +78,46 @@ export async function PATCH(req: Request) {
           where: { stageId, panelistId: oldPanelistId },
         });
 
-        // Add new panelist assignment
+        // Add new panelist assignment, preserving lead status
         await tx.stagePanelist.create({
           data: {
             stageId,
             panelistId: newPanelistId,
-            isLead: true,
+            isLead: oldAssignment.isLead,
             hasSubmittedSlots: false,
             slaDeadline: new Date(Date.now() + 24 * 60 * 60 * 1000),
           },
         });
 
-        // If stage was booked, mark as RESCHEDULE_REQUIRED
-        const stage = await tx.interviewStage.findUnique({ where: { id: stageId } });
-        if (stage?.status === "BOOKED") {
+        // If stage was booked, cancel confirmed booking(s) and mark RESCHEDULE_REQUIRED
+        if (stage.status === "BOOKED") {
+          for (const b of stage.bookings) {
+            if (b.outlookEventId) {
+              eventsToCancel.push(b.outlookEventId);
+            }
+            await tx.booking.update({
+              where: { id: b.id },
+              data: {
+                status: "CANCELLED_BY_RECRUITER",
+                cancelReason: "Panelist hot-swapped; rescheduling required.",
+              },
+            });
+          }
           await tx.interviewStage.update({
             where: { id: stageId },
             data: { status: "RESCHEDULE_REQUIRED" },
           });
         }
       });
+
+      // Cancel stale Outlook event(s) outside the DB transaction
+      for (const evtId of eventsToCancel) {
+        await calendarService.cancelMeetingEvent(
+          stage.loop.recruiter.email,
+          evtId,
+          "Panelist hot-swapped; rescheduling required."
+        );
+      }
 
       return NextResponse.json({
         success: true,
@@ -70,13 +128,16 @@ export async function PATCH(req: Request) {
     // 3. Recruiter Override: Use Raw Outlook Free/Busy (Edge Case 1 & 5)
     if (action === "override_outlook") {
       const stage = await prisma.interviewStage.findUnique({ where: { id: stageId } });
-      const currentVal = stage?.allowOutlookFallback || false;
+      if (!stage) {
+        return NextResponse.json({ success: false, error: "Stage not found." }, { status: 404 });
+      }
+      const currentVal = stage.allowOutlookFallback;
 
       const updated = await prisma.interviewStage.update({
         where: { id: stageId },
         data: {
           allowOutlookFallback: !currentVal,
-          status: stage?.status === "AWAITING_PANELIST_SLOTS" ? "READY_FOR_CANDIDATE" : stage?.status,
+          status: stage.status === "AWAITING_PANELIST_SLOTS" ? "READY_FOR_CANDIDATE" : stage.status,
         },
       });
 
@@ -134,13 +195,16 @@ export async function PATCH(req: Request) {
     // 5. Allow Out-of-Order Stage Execution (Edge Case 5)
     if (action === "toggle_strict_order") {
       const stage = await prisma.interviewStage.findUnique({ where: { id: stageId } });
-      const currentVal = stage?.isStrictOrder ?? true;
+      if (!stage) {
+        return NextResponse.json({ success: false, error: "Stage not found." }, { status: 404 });
+      }
+      const currentVal = stage.isStrictOrder;
 
       const updated = await prisma.interviewStage.update({
         where: { id: stageId },
         data: {
           isStrictOrder: !currentVal,
-          status: stage?.status === "LOCKED" ? "AWAITING_PANELIST_SLOTS" : stage?.status,
+          status: stage.status === "LOCKED" ? "AWAITING_PANELIST_SLOTS" : stage.status,
         },
       });
 

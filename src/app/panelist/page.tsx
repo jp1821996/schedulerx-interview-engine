@@ -187,7 +187,9 @@ function PanelistPageContent() {
   const activeStage = assignedStages.find((s) => s.id === selectedStageId);
   const activePanelist = panelists.find((p) => p.id === selectedPanelistId);
 
-  // Generate 1-hour calendar blocks across the stage's date range (e.g. 09:00 to 18:00 IST / 03:30 to 12:30 UTC)
+  // Generate 1-hour calendar blocks across the stage's date range using the loop/panelist timezone
+  const displayTimezone = activeStage?.loop?.targetTimezone || activePanelist?.timezone || "Asia/Kolkata";
+
   const calendarDays = useMemo(() => {
     if (!activeStage?.loop) return [];
     const days: { dateStr: string; label: string; date: Date; slots: { startISO: string; endISO: string; label: string }[] }[] = [];
@@ -196,6 +198,13 @@ function PanelistPageContent() {
     const end = new Date(activeStage.loop.dateRangeEnd);
     const current = new Date(start);
     current.setUTCHours(0, 0, 0, 0);
+
+    const timeFmt = new Intl.DateTimeFormat("en-GB", {
+      timeZone: displayTimezone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
 
     while (current <= end) {
       const dateStr = current.toISOString().split("T")[0];
@@ -206,7 +215,6 @@ function PanelistPageContent() {
         timeZone: "UTC",
       });
 
-      // Discrete blocks: 09:00 to 18:00 UTC (or local business hours)
       const slots: { startISO: string; endISO: string; label: string }[] = [];
       for (let hour = 8; hour < 17; hour++) {
         const slotStart = new Date(current);
@@ -215,14 +223,15 @@ function PanelistPageContent() {
         const slotEnd = new Date(current);
         slotEnd.setUTCHours(hour + 1, 0, 0, 0);
 
-        const startISTHour = (hour + 5) % 24;
-        const startISTMin = 30;
-        const endISTHour = (hour + 6) % 24;
+        const localStart = timeFmt.format(slotStart);
+        const localEnd = timeFmt.format(slotEnd);
+        const utcStartHH = String(hour).padStart(2, "0");
+        const utcEndHH = String(hour + 1).padStart(2, "0");
 
         slots.push({
           startISO: slotStart.toISOString(),
           endISO: slotEnd.toISOString(),
-          label: `${String(startISTHour).padStart(2, "0")}:${startISTMin} - ${String(endISTHour).padStart(2, "0")}:${startISTMin} IST (${hour}:00-${hour + 1}:00 UTC)`,
+          label: `${localStart} - ${localEnd} (${utcStartHH}:00-${utcEndHH}:00 UTC)`,
         });
       }
 
@@ -237,7 +246,7 @@ function PanelistPageContent() {
     }
 
     return days;
-  }, [activeStage]);
+  }, [activeStage, displayTimezone]);
 
   // Helper to determine slot state
   function getSlotStatus(startISO: string, endISO: string) {
@@ -455,6 +464,7 @@ function PanelistPageContent() {
               onChange={(e) => {
                 const nextId = e.target.value;
                 setSelectedPanelistId(nextId);
+                setSelectedStageId("");
                 const nextP = panelists.find((p) => p.id === nextId);
                 if (nextP) {
                   setPrefForm({

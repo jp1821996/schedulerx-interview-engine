@@ -2,14 +2,41 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getErrorMessage } from "@/lib/types";
 
+// Host-TZ-independent helper to compute timezone offset (UTC - Local) in minutes using Intl.DateTimeFormat
+function getTimezoneOffsetMinutes(timeZone: string, referenceDate: Date = new Date()): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(referenceDate);
+
+  const partMap: Record<string, number> = {};
+  for (const part of parts) {
+    if (part.type !== "literal") {
+      partMap[part.type] = Number(part.value);
+    }
+  }
+
+  const localAsUtcMs = Date.UTC(
+    partMap.year,
+    partMap.month - 1,
+    partMap.day,
+    partMap.hour,
+    partMap.minute,
+    partMap.second
+  );
+  return Math.round((referenceDate.getTime() - localAsUtcMs) / 60000);
+}
+
 // Helper to convert local working hours into UTC hours based on IANA timezone
 function getUtcTimeForLocalTime(localHour: number, localMinute: number, timeZone: string) {
   try {
-    const d = new Date();
-    const invdate = new Date(d.toLocaleString("en-US", { timeZone }));
-    const diff = d.getTime() - invdate.getTime(); // diff in ms: UTC - Local
-    const offsetMinutes = Math.round(diff / 60000);
-
+    const offsetMinutes = getTimezoneOffsetMinutes(timeZone);
     const localStartMinutes = localHour * 60 + localMinute;
     let utcMinutes = (localStartMinutes + offsetMinutes) % (24 * 60);
     if (utcMinutes < 0) utcMinutes += 24 * 60;
@@ -22,6 +49,13 @@ function getUtcTimeForLocalTime(localHour: number, localMinute: number, timeZone
     // Fallback if timezone string is invalid
     return { hour: localHour, minute: localMinute };
   }
+}
+
+function clampInt(value: unknown, fallback: number, min: number, max: number): number {
+  if (value === undefined || value === null || value === "") return fallback;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(parsed)));
 }
 
 function generateDefaultWeeklyTemplateJson(timeZone: string) {
@@ -43,7 +77,13 @@ function generateDefaultWeeklyTemplateJson(timeZone: string) {
 export async function GET() {
   try {
     const panelists = await prisma.user.findMany({
-      where: { role: "PANELIST" },
+      where: {
+        OR: [
+          { role: "PANELIST" },
+          { weeklyTemplateJson: { not: null } },
+          { assignedStages: { some: {} } },
+        ],
+      },
       select: {
         id: true,
         name: true,
@@ -124,21 +164,10 @@ export async function POST(req: Request) {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    // Workload limit sanity bounds
-    const maxDay =
-      customMaxInterviewsPerDay !== undefined && customMaxInterviewsPerDay !== null
-        ? Math.max(1, Math.min(10, Number(customMaxInterviewsPerDay)))
-        : 2;
-
-    const maxWeek =
-      customMaxInterviewsPerWeek !== undefined && customMaxInterviewsPerWeek !== null
-        ? Math.max(1, Math.min(40, Number(customMaxInterviewsPerWeek)))
-        : 8;
-
-    const bufferMins =
-      customBufferMinutes !== undefined && customBufferMinutes !== null
-        ? Math.max(0, Math.min(60, Number(customBufferMinutes)))
-        : 15;
+    // Workload limit sanity bounds (guards against NaN and out-of-range inputs)
+    const maxDay = clampInt(customMaxInterviewsPerDay, 2, 1, 10);
+    const maxWeek = Math.max(maxDay, clampInt(customMaxInterviewsPerWeek, 8, 1, 40));
+    const bufferMins = clampInt(customBufferMinutes, 15, 0, 60);
 
     // Default template calculation
     const weeklyTemplateJson = enableDefaultTemplate
@@ -268,6 +297,17 @@ export async function DELETE(req: Request) {
       return NextResponse.json(
         { success: false, error: "Panelist not found." },
         { status: 404 }
+      );
+    }
+
+    // Guard: Prevent deleting recruiter/admin accounts from panelist pool
+    if (panelist.role !== "PANELIST") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Cannot delete ${panelist.name}: Account has primary role "${panelist.role}".`,
+        },
+        { status: 400 }
       );
     }
 

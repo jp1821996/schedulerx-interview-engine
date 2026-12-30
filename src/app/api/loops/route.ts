@@ -70,9 +70,50 @@ export async function POST(req: Request) {
       stages = [],
     } = body;
 
-    if (!title || !candidateName || !candidateEmail || !dateRangeStart || !dateRangeEnd || !recruiterId) {
+    const VALID_FORMATS = ["ONE_ON_ONE", "PANEL", "SAME_DAY_SEQUENTIAL", "GATE_KEPT_MULTI_STAGE"];
+
+    if (!title || !candidateName || !candidateEmail || !dateRangeStart || !dateRangeEnd) {
       return NextResponse.json(
         { success: false, error: "Missing required fields for interview loop." },
+        { status: 400 }
+      );
+    }
+
+    let resolvedRecruiterId = recruiterId;
+    if (!resolvedRecruiterId) {
+      const defaultRecruiter = await prisma.user.findFirst({
+        where: { role: { in: ["RECRUITER", "ADMIN"] } },
+        select: { id: true },
+      });
+      resolvedRecruiterId = defaultRecruiter?.id;
+    }
+
+    if (!resolvedRecruiterId) {
+      return NextResponse.json(
+        { success: false, error: "No recruiter account found to own this interview loop." },
+        { status: 400 }
+      );
+    }
+
+    if (!VALID_FORMATS.includes(format)) {
+      return NextResponse.json(
+        { success: false, error: `Invalid loop format "${format}".` },
+        { status: 400 }
+      );
+    }
+
+    const startDate = new Date(dateRangeStart);
+    const endDate = new Date(dateRangeEnd);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+      return NextResponse.json(
+        { success: false, error: "Invalid date range: end date must be after start date." },
+        { status: 400 }
+      );
+    }
+
+    if (!Array.isArray(stages) || stages.length === 0) {
+      return NextResponse.json(
+        { success: false, error: "At least one interview stage is required." },
         { status: 400 }
       );
     }
@@ -85,11 +126,11 @@ export async function POST(req: Request) {
           candidateEmail,
           candidatePhone,
           targetTimezone,
-          dateRangeStart: new Date(dateRangeStart),
-          dateRangeEnd: new Date(dateRangeEnd),
+          dateRangeStart: startDate,
+          dateRangeEnd: endDate,
           format,
           status: "AWAITING_PANELIST_SLOTS",
-          recruiterId,
+          recruiterId: resolvedRecruiterId,
         },
       });
 
@@ -102,9 +143,18 @@ export async function POST(req: Request) {
             loopId: loop.id,
             title: st.title || `Stage ${i + 1}`,
             stageOrder: i + 1,
-            durationMins: st.durationMins || 60,
-            bufferMinutes: st.bufferMinutes || null,
-            maxSequentialGapMins: st.maxSequentialGapMins || null,
+            durationMins:
+              st.durationMins !== undefined && st.durationMins !== null && Number.isFinite(Number(st.durationMins))
+                ? Math.max(15, Math.min(240, Math.round(Number(st.durationMins))))
+                : 60,
+            bufferMinutes:
+              st.bufferMinutes !== undefined && st.bufferMinutes !== null && st.bufferMinutes !== "" && Number.isFinite(Number(st.bufferMinutes))
+                ? Math.max(0, Math.min(120, Math.round(Number(st.bufferMinutes))))
+                : null,
+            maxSequentialGapMins:
+              st.maxSequentialGapMins !== undefined && st.maxSequentialGapMins !== null && st.maxSequentialGapMins !== "" && Number.isFinite(Number(st.maxSequentialGapMins))
+                ? Math.max(0, Math.min(120, Math.round(Number(st.maxSequentialGapMins))))
+                : null,
             isStrictOrder: st.isStrictOrder ?? true,
             status: isFirstStage || format !== "GATE_KEPT_MULTI_STAGE" ? "AWAITING_PANELIST_SLOTS" : "LOCKED",
           },

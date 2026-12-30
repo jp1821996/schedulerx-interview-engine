@@ -105,6 +105,21 @@ export function subtractIntervals(sources: TimeInterval[], blocked: TimeInterval
   return remaining;
 }
 
+function getUtcWeekBounds(date: Date): { key: string; start: Date; end: Date } {
+  const start = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const day = start.getUTCDay(); // 0=Sun..6=Sat
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  start.setUTCDate(start.getUTCDate() + diffToMonday);
+  start.setUTCHours(0, 0, 0, 0);
+
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + 6);
+  end.setUTCHours(23, 59, 59, 999);
+
+  const key = start.toISOString().split("T")[0];
+  return { key, start, end };
+}
+
 /**
  * Slices continuous free intervals into discrete interview slots of `durationMins`.
  */
@@ -202,12 +217,20 @@ export async function computeCandidateSlotsForStage(
       }
     }
 
-    candidateBaseIntervals = intersectedMarked || [];
+    candidateBaseIntervals = intersectIntervalLists(
+      intersectedMarked || [],
+      [{ start: windowStart, end: windowEnd }]
+    );
   }
 
   if (candidateBaseIntervals.length === 0) {
     return [];
   }
+
+  // Expand DB booking lookup to full Mon-Sun UTC weeks covering the window
+  // so earlier same-day / same-week interviews always count toward fatigue caps.
+  const fatigueLookupStart = getUtcWeekBounds(windowStart).start;
+  const fatigueLookupEnd = getUtcWeekBounds(windowEnd).end;
 
   // -------------------------------------------------------------
   // LAYER 2: DEDUCTION OF LIVE OUTLOOK CONFLICTS, BUFFERS & FATIGUE
@@ -241,8 +264,8 @@ export async function computeCandidateSlotsForStage(
           panelists: { some: { panelistId: panelist.id } },
         },
         status: "CONFIRMED",
-        endTime: { gte: windowStart },
-        startTime: { lte: windowEnd },
+        endTime: { gte: fatigueLookupStart },
+        startTime: { lte: fatigueLookupEnd },
       },
     });
 
@@ -254,11 +277,18 @@ export async function computeCandidateSlotsForStage(
     }
 
     // C. Back-to-Back Fatigue Guard (Edge Case 9)
-    // If panelist hits maxInterviewsPerDay or maxInterviewsPerWeek, block entire day/week
+    // Enforce both maxInterviewsPerDay and maxInterviewsPerWeek
     const dailyCounts: { [dateStr: string]: number } = {};
+    const weeklyCounts: { [weekKey: string]: { count: number; start: Date; end: Date } } = {};
     for (const b of confirmedBookings) {
       const dayKey = b.startTime.toISOString().split("T")[0];
       dailyCounts[dayKey] = (dailyCounts[dayKey] || 0) + 1;
+
+      const wb = getUtcWeekBounds(b.startTime);
+      if (!weeklyCounts[wb.key]) {
+        weeklyCounts[wb.key] = { count: 0, start: wb.start, end: wb.end };
+      }
+      weeklyCounts[wb.key].count += 1;
     }
 
     for (const [dayKey, count] of Object.entries(dailyCounts)) {
@@ -266,6 +296,12 @@ export async function computeCandidateSlotsForStage(
         const fatigueDayStart = new Date(`${dayKey}T00:00:00.000Z`);
         const fatigueDayEnd = new Date(`${dayKey}T23:59:59.999Z`);
         allBlockedIntervals.push({ start: fatigueDayStart, end: fatigueDayEnd });
+      }
+    }
+
+    for (const wk of Object.values(weeklyCounts)) {
+      if (wk.count >= config.maxInterviewsPerWeek) {
+        allBlockedIntervals.push({ start: wk.start, end: wk.end });
       }
     }
   }
@@ -455,11 +491,15 @@ export async function performPreFlightFeasibilityScan(stageId: string): Promise<
     );
 
     const totalWindowMs = Math.max(0, windowEnd.getTime() - windowStart.getTime());
-    const busyMs = outlookSchedule.reduce((sum, item) => {
-      const s = Math.max(windowStart.getTime(), new Date(item.start).getTime());
-      const e = Math.min(windowEnd.getTime(), new Date(item.end).getTime());
-      return sum + Math.max(0, e - s);
-    }, 0);
+    const clampedBusyIntervals: TimeInterval[] = outlookSchedule
+      .map((item) => ({
+        start: new Date(Math.max(windowStart.getTime(), new Date(item.start).getTime())),
+        end: new Date(Math.min(windowEnd.getTime(), new Date(item.end).getTime())),
+      }))
+      .filter((interval) => interval.end.getTime() > interval.start.getTime());
+
+    const mergedBusy = mergeIntervals(clampedBusyIntervals);
+    const busyMs = mergedBusy.reduce((sum, interval) => sum + (interval.end.getTime() - interval.start.getTime()), 0);
 
     const outlookFreeHours = Math.max(0, (totalWindowMs - busyMs) / (1000 * 60 * 60));
     totalRawOutlookFreeMs += Math.max(0, totalWindowMs - busyMs);
@@ -493,11 +533,12 @@ export async function performPreFlightFeasibilityScan(stageId: string): Promise<
   let hasTimelineCollision = false;
   let collisionReason: string | undefined;
 
-  // Check if Stage N+1 is booked
+  // Check if Stage N+1 is booked and actually blocks this stage's marked/fallback availability
+  const hasCuratedOrFallback = stage.markedWindows.length > 0 || config.allowOutlookFallback;
   const subsequentStages = loop.stages.filter((s) => s.stageOrder > stage.stageOrder);
   for (const subStage of subsequentStages) {
     const confirmedSubBooking = subStage.bookings.find((b) => b.status === "CONFIRMED");
-    if (confirmedSubBooking && config.enforceStrictStageOrder) {
+    if (confirmedSubBooking && config.enforceStrictStageOrder && hasCuratedOrFallback) {
       if (candidateSlots.length === 0) {
         hasTimelineCollision = true;
         collisionReason = `Stage ${stage.stageOrder} cannot fit before Stage ${subStage.stageOrder}'s confirmed booking at ${confirmedSubBooking.startTime.toISOString()}.`;

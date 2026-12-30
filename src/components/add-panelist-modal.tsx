@@ -83,6 +83,25 @@ export function AddPanelistModal({ isOpen, onClose, onSuccess }: AddPanelistModa
     onClose();
   }
 
+  // Close on Escape without closing parent modals/drawers
+  useEffect(() => {
+    if (!isOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        e.preventDefault();
+        if (abortControllerRef.current) {
+          abortControllerRef.current.abort();
+        }
+        resetModalState();
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
   // Debounced search with AbortController
   useEffect(() => {
     if (!isOpen || activeTab !== "directory") return;
@@ -185,7 +204,10 @@ export function AddPanelistModal({ isOpen, onClose, onSuccess }: AddPanelistModa
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200"
+      onClick={handleClose}
+    >
       <div
         className="w-full max-w-xl max-h-[88vh] flex flex-col bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}

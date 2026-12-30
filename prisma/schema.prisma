@@ -182,4 +182,5 @@ model Booking {
   updatedAt                   DateTime       @updatedAt
 
   @@index([stageId, status])
+  @@index([status, startTime, endTime])
 }
