@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isGraphMockMode } from "@/lib/auth";
 import { computeCandidateSlotsForStage, computeContiguousSequentialSlots } from "@/lib/scheduler";
 import { resolveConfig } from "@/lib/config-resolver";
 import { getErrorMessage, TimeSlot } from "@/lib/types";
@@ -103,6 +104,7 @@ export async function GET(req: Request) {
           }
         : null,
       isSequentialLoop,
+      allowDemoReset: isGraphMockMode() || process.env.ALLOW_DEMO_RESET === "true",
       slots,
     });
   } catch (error: unknown) {

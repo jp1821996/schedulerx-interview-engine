@@ -19,7 +19,7 @@ import { useState, useEffect } from "react";
 
 interface SessionState {
   authEnabled: boolean;
-  isMockMode: boolean;
+  isMockMode: boolean | null;
   user: { id: string; name: string; email: string; role: string } | null;
 }
 
@@ -28,7 +28,7 @@ export function Navigation() {
   const [showLinksMenu, setShowLinksMenu] = useState(false);
   const [session, setSession] = useState<SessionState>({
     authEnabled: false,
-    isMockMode: true,
+    isMockMode: null,
     user: null,
   });
 
@@ -159,7 +159,8 @@ export function Navigation() {
               );
             })}
 
-            {/* Candidate Booking Links Quick Jump Dropdown */}
+            {/* Candidate Booking Links Quick Jump Dropdown (demo/mock mode only) */}
+            {session.isMockMode === true && (
             <div className="relative">
               <button
                 onClick={() => setShowLinksMenu(!showLinksMenu)}
@@ -200,6 +201,7 @@ export function Navigation() {
                 </>
               )}
             </div>
+            )}
 
             {/* Theme Toggle Button */}
             <button
@@ -219,6 +221,7 @@ export function Navigation() {
 
           {/* Microsoft Graph Mode Badge & Optional Entra ID Auth Controls */}
           <div className="hidden lg:flex items-center gap-2 pl-3 border-l border-slate-800">
+            {session.isMockMode !== null && (
             <div
               className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border ${
                 session.isMockMode
@@ -243,6 +246,7 @@ export function Navigation() {
                 {session.isMockMode ? "MS Graph: Mock Mode" : "MS Graph: Live Connected"}
               </span>
             </div>
+            )}
 
             {session.authEnabled && (
               session.user ? (

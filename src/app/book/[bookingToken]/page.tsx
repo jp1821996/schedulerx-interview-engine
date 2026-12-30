@@ -19,6 +19,7 @@ interface BookingPageData {
   error?: string;
   isLocked?: boolean;
   isSequentialLoop?: boolean;
+  allowDemoReset?: boolean;
   stage?: {
     id: string;
     title: string;
@@ -463,15 +464,17 @@ function BookingPageContent() {
               <span>Reschedule Interview</span>
             </button>
 
-            <button
-              onClick={handleResetBookingDemo}
-              disabled={bookingLoading}
-              title="Reset demo booking back to open slots to test slot selection"
-              className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold border border-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-            >
-              <RotateCcw className="h-3.5 w-3.5 text-amber-400" />
-              <span>Reset to Open Slots (Demo)</span>
-            </button>
+            {data.allowDemoReset && (
+              <button
+                onClick={handleResetBookingDemo}
+                disabled={bookingLoading}
+                title="Reset demo booking back to open slots to test slot selection"
+                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold border border-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+              >
+                <RotateCcw className="h-3.5 w-3.5 text-amber-400" />
+                <span>Reset to Open Slots (Demo)</span>
+              </button>
+            )}
           </div>
         </div>
       )}
