@@ -448,7 +448,7 @@ function PanelistPageContent() {
             <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
               <Users className="h-5 w-5" />
             </div>
-            <h1 className="text-2xl font-bold text-white tracking-tight">Panelist Availability & Curation</h1>
+            <h1 className="text-2xl font-bold text-white tracking-tight">Panelist Availability</h1>
           </div>
           <p className="text-sm text-slate-400">
             View live Microsoft Outlook calendar blocks, paint offer windows for assigned stages, and align with co-panelists.
@@ -524,7 +524,7 @@ function PanelistPageContent() {
               {activePanelist?.name || "Panelist"} is ready for interview assignments!
             </p>
             <p className="text-slate-500 text-xs max-w-md mx-auto">
-              No interview stages are currently assigned. Once a recruiter assigns {activePanelist?.name || "this interviewer"} to an active candidate loop, they will be able to curate offer windows here.
+              No interview stages are currently assigned. Once a recruiter assigns {activePanelist?.name || "this interviewer"} to an active candidate loop, they will be able to pick their available time slots here.
             </p>
           </div>
         ) : (
@@ -624,7 +624,7 @@ function PanelistPageContent() {
                 <span className="text-xs text-slate-400">Timezone: {activeStage.loop.targetTimezone || "Asia/Kolkata"}</span>
               </div>
               <h2 className="text-lg font-bold text-white">
-                Curation Canvas: {activeStage.title}
+                Select Available Slots: {activeStage.title}
               </h2>
               <p className="text-xs text-slate-400">
                 Click any free block to offer it to {activeStage.loop.candidateName}. Blocks marked by co-panelists are highlighted in green for seamless coordination.

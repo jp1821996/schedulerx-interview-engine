@@ -293,7 +293,7 @@ export default function SettingsPage() {
                 onChange={(e) => handleChange("panelistSlotResponseSlaHours", Number(e.target.value))}
                 className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
               />
-              <span className="text-[11px] text-slate-400 mt-1 block">Target window for slot curation</span>
+              <span className="text-[11px] text-slate-400 mt-1 block">Target window to submit availability</span>
             </div>
           </div>
         </div>

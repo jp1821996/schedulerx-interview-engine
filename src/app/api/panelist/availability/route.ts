@@ -372,7 +372,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       message: hasWindows
-        ? `Successfully saved ${parsedWindows.length} curated availability windows.`
+        ? `Successfully saved ${parsedWindows.length} available time slots.`
         : "Availability cleared. Stage reverted to awaiting panelist slots.",
     });
   } catch (error: unknown) {

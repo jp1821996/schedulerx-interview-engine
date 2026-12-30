@@ -572,7 +572,7 @@ function RecruiterDashboardContent() {
         <MetricCard
           title="Ready for Candidate"
           value={metrics.readyToBook}
-          description="Slots curated, booking link ready"
+          description="Slots selected, booking link ready"
           icon={<Sparkles className="h-4 w-4" />}
           variant="success"
           isActive={statusFilter === "READY"}
@@ -813,7 +813,7 @@ function RecruiterDashboardContent() {
                                   className={`h-2 w-2 rounded-full ${
                                     sp.hasSubmittedSlots ? "bg-emerald-400" : "bg-amber-400 animate-ping"
                                   }`}
-                                  title={sp.hasSubmittedSlots ? "Slots Offered" : "Awaiting Slot Curation"}
+                                  title={sp.hasSubmittedSlots ? "Slots Offered" : "Awaiting Availability"}
                                 />
                               </div>
                             ))}
@@ -1071,7 +1071,7 @@ function RecruiterDashboardContent() {
               <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
                 <span className="font-bold text-white block">2. Recruiter Override: Use Raw Outlook Free/Busy</span>
                 <p className="text-slate-400 text-[11px]">
-                  Bypasses panelist slot curation and opens the panelist&apos;s full Outlook free calendar directly to candidate.
+                  Skips manual slot selection and opens the panelist&apos;s full Outlook free calendar directly to candidate.
                 </p>
                 <button
                   type="button"

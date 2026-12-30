@@ -19,7 +19,7 @@ export default function HomePage() {
         "Loop management across 4 formats: 1-on-1, Panel overlap, Same-Day Sequential, and Gate-Kept Multi-Stage with live Pre-Flight Outlook Feasibility badges.",
     },
     {
-      title: "Panelist Availability & Curation",
+      title: "Panelist Availability",
       href: "/panelist",
       icon: Users,
       color: "from-emerald-600 to-teal-600",
