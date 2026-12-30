@@ -615,57 +615,6 @@ function RecruiterDashboardContent() {
               </button>
             )}
           </div>
-
-          {/* Status Tabs */}
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs dark:bg-slate-950 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={() => setStatusFilter("ALL")}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
-                statusFilter === "ALL"
-                  ? "bg-white text-slate-950 font-bold shadow-sm border-2 border-slate-700 dark:bg-slate-800 dark:text-white dark:border-transparent"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              All
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter("ACTION_REQUIRED")}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5 ${
-                statusFilter === "ACTION_REQUIRED"
-                  ? "bg-amber-100 text-amber-950 font-bold border-2 border-amber-700 shadow-sm dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-500 dark:bg-amber-400" />
-              Action Required
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter("READY")}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5 ${
-                statusFilter === "READY"
-                  ? "bg-emerald-100 text-emerald-950 font-bold border-2 border-emerald-700 shadow-sm dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
-              Ready
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter("CONFIRMED")}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5 ${
-                statusFilter === "CONFIRMED"
-                  ? "bg-blue-100 text-blue-950 font-bold border-2 border-blue-800 shadow-sm dark:bg-blue-500/20 dark:text-blue-300 dark:border-blue-500/30"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-500 dark:bg-blue-400" />
-              Confirmed
-            </button>
-          </div>
         </div>
 
         {/* Right side: Format Filter & Count */}

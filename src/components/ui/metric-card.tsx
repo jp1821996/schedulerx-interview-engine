@@ -75,10 +75,11 @@ export function MetricCard({
       <button
         type="button"
         onClick={onClick}
-        className={`p-5 rounded-2xl border text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${
+        aria-pressed={isActive}
+        className={`cursor-pointer p-5 rounded-2xl border text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${
           isActive
             ? activeClasses[variant]
-            : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/80 shadow-sm dark:bg-slate-900/70 dark:border-slate-800/90 dark:border-t-white/10 dark:hover:border-slate-700 dark:hover:bg-slate-900"
+            : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/80 hover:shadow-md shadow-sm dark:bg-slate-900/70 dark:border-slate-800/90 dark:border-t-white/10 dark:hover:border-slate-700 dark:hover:bg-slate-900"
         } ${className}`}
       >
         {content}
