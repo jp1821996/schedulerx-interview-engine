@@ -317,7 +317,7 @@ export default function SettingsPage() {
               <div>
                 <span className="text-sm font-medium text-slate-200 block">Ignore 24h All-Day Busy Banners</span>
                 <span className="text-xs text-slate-400">
-                  Filters out non-OOF all-day company notices/hackathons so interviews can still be scheduled.
+                  Filters out non–Out of Office all-day company notices/hackathons so interviews can still be scheduled.
                 </span>
               </div>
             </label>

@@ -686,7 +686,7 @@ function PanelistPageContent() {
               <span className="w-4 h-4 rounded pattern-oof bg-purple-50 border border-purple-300 flex items-center justify-center text-purple-700 dark:border-purple-500/40 dark:text-purple-400">
                 <Plane className="h-2.5 w-2.5" />
               </span>
-              <span className="text-slate-700 dark:text-slate-300">Outlook OOF</span>
+              <span className="text-slate-700 dark:text-slate-300">Outlook Out of Office</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-4 h-4 rounded pattern-tentative bg-amber-50 border border-amber-300 flex items-center justify-center text-amber-700 dark:border-amber-500/40 dark:text-amber-400">
@@ -734,7 +734,7 @@ function PanelistPageContent() {
                       statusIcon = <Lock className="h-3 w-3 text-rose-600/80 dark:text-rose-400/80" />;
                     } else if (status === "OUTLOOK_OOF") {
                       btnClass = "pattern-oof bg-purple-50/80 border-purple-300 text-purple-950 cursor-not-allowed opacity-80 dark:bg-purple-950/20 dark:border-purple-900/40 dark:text-slate-400";
-                      badgeText = "Outlook OOF";
+                      badgeText = "Out of Office";
                       badgeClass = "text-purple-700 dark:text-purple-300 font-medium";
                       statusIcon = <Plane className="h-3 w-3 text-purple-600/80 dark:text-purple-400/80" />;
                     } else if (status === "OUTLOOK_TENTATIVE") {
@@ -795,7 +795,7 @@ function PanelistPageContent() {
                   {new Date(evt.start).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} • {new Date(evt.start).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
                 </div>
                 <div className="text-[10px] uppercase font-bold text-amber-400 tracking-wide">
-                  {evt.status}
+                  {evt.status === "oof" ? "Out of Office" : evt.status}
                 </div>
               </div>
             ))}

@@ -348,7 +348,7 @@ class MockMicrosoftGraphService implements ICalendarService {
               start: `${dateStr}T00:00:00.000Z`,
               end: `${dateStr}T23:59:59.000Z`,
               isAllDay: true,
-              subject: "OOF - Research & Focus Day",
+              subject: "Out of Office - Research & Focus Day",
             });
           }
         } else if (normalizedEmail.includes("marcus")) {
