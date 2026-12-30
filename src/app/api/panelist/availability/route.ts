@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { calendarService } from "@/lib/microsoft-graph";
 import { resolveConfig } from "@/lib/config-resolver";
@@ -6,6 +7,9 @@ import { getErrorMessage, OutlookScheduleItem } from "@/lib/types";
 import type { PanelistMarkedWindow } from "@prisma/client";
 
 export async function GET(req: Request) {
+  const auth = await requireRole(["PANELIST", "RECRUITER", "ADMIN"]);
+  if (!auth.authorized) return auth.response;
+
   try {
     const { searchParams } = new URL(req.url);
     const panelistId = searchParams.get("panelistId");
@@ -154,6 +158,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const auth = await requireRole(["PANELIST", "RECRUITER", "ADMIN"]);
+  if (!auth.authorized) return auth.response;
+
   try {
     const body = await req.json();
     const { action, stageId, panelistId, windows = [] } = body;
@@ -162,6 +169,13 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { success: false, error: "stageId and panelistId are required." },
         { status: 400 }
+      );
+    }
+
+    if (!auth.bypassed && auth.user.role === "PANELIST" && auth.user.id !== panelistId) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: panelists can only update their own availability." },
+        { status: 403 }
       );
     }
 
@@ -370,12 +384,22 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  const auth = await requireRole(["PANELIST", "RECRUITER", "ADMIN"]);
+  if (!auth.authorized) return auth.response;
+
   try {
     const body = await req.json();
     const { panelistId, customMaxInterviewsPerDay, customMaxInterviewsPerWeek, customBufferMinutes, treatTentativeAsBusy } = body;
 
     if (!panelistId) {
       return NextResponse.json({ success: false, error: "panelistId is required." }, { status: 400 });
+    }
+
+    if (!auth.bypassed && auth.user.role === "PANELIST" && auth.user.id !== panelistId) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: panelists can only update their own preferences." },
+        { status: 403 }
+      );
     }
 
     const dataToUpdate: {

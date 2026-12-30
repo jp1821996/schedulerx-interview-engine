@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isGraphMockMode, timingSafeStringEqual } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getErrorMessage } from "@/lib/types";
 
@@ -23,11 +24,41 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  // Handle Graph validation handshake over POST as well
+  const { searchParams } = new URL(req.url);
+  const validationToken = searchParams.get("validationToken");
+  if (validationToken) {
+    return new Response(validationToken, {
+      status: 200,
+      headers: { "Content-Type": "text/plain" },
+    });
+  }
+
   try {
     const body = await req.json();
-    const notifications = body.value || [];
+    const notifications = Array.isArray(body.value) ? body.value : [];
+    const expectedSecret = process.env.GRAPH_WEBHOOK_SECRET || "";
+    const enforceClientState = !isGraphMockMode() || Boolean(process.env.ENFORCE_WEBHOOK_SECRET === "true");
+
+    if (enforceClientState && !expectedSecret) {
+      return NextResponse.json(
+        { success: false, error: "GRAPH_WEBHOOK_SECRET is not configured." },
+        { status: 503 }
+      );
+    }
+
+    let processed = 0;
+    let rejected = 0;
 
     for (const notification of notifications) {
+      if (enforceClientState) {
+        const providedState = typeof notification?.clientState === "string" ? notification.clientState : "";
+        if (!providedState || !timingSafeStringEqual(providedState, expectedSecret)) {
+          rejected += 1;
+          continue;
+        }
+      }
+
       const resourceData = notification.resourceData || {};
       const eventId = resourceData.id || notification.resource?.split("/").pop();
       const changeType = notification.changeType; // "deleted", "updated", "declined"
@@ -62,9 +93,17 @@ export async function POST(req: Request) {
           ]);
         }
       }
+      processed += 1;
     }
 
-    return NextResponse.json({ success: true, processed: notifications.length });
+    if (enforceClientState && notifications.length > 0 && processed === 0 && rejected > 0) {
+      return NextResponse.json(
+        { success: false, error: "Invalid webhook clientState." },
+        { status: 403 }
+      );
+    }
+
+    return NextResponse.json({ success: true, processed, rejected });
   } catch (error: unknown) {
     console.error("[GraphWebhook] Error processing notification:", error);
     return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });

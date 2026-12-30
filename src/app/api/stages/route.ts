@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
+import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { recordInterviewOutcome } from "@/lib/saga-booking";
 import { calendarService } from "@/lib/microsoft-graph";
 import { getErrorMessage } from "@/lib/types";
 
 export async function PATCH(req: Request) {
+  const auth = await requireRole(["RECRUITER", "ADMIN"]);
+  if (!auth.authorized) return auth.response;
+
   try {
     const body = await req.json();
     const { action, stageId, outcome, notes, oldPanelistId, newPanelistId, shiftDays } = body;

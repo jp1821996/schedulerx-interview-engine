@@ -1,8 +1,19 @@
 import { NextResponse } from "next/server";
+import { isGraphMockMode, requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getErrorMessage } from "@/lib/types";
 
 export async function POST(req: Request) {
+  if (!isGraphMockMode() && process.env.ALLOW_DEMO_RESET !== "true") {
+    return NextResponse.json(
+      { success: false, error: "Demo stage reset is disabled in live mode." },
+      { status: 403 }
+    );
+  }
+
+  const auth = await requireRole(["RECRUITER", "ADMIN"]);
+  if (!auth.authorized) return auth.response;
+
   try {
     const body = await req.json();
     const { bookingToken } = body;

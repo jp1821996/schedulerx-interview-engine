@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
+import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { performPreFlightFeasibilityScan } from "@/lib/scheduler";
 import { getErrorMessage } from "@/lib/types";
 
 export async function GET() {
+  const auth = await requireRole(["RECRUITER", "ADMIN"]);
+  if (!auth.authorized) return auth.response;
+
   try {
     const loops = await prisma.interviewLoop.findMany({
       orderBy: { createdAt: "desc" },
@@ -54,6 +58,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const auth = await requireRole(["RECRUITER", "ADMIN"]);
+  if (!auth.authorized) return auth.response;
+
   try {
     const body = await req.json();
 

@@ -12,12 +12,46 @@ import {
   ChevronDown,
   Sun,
   Moon,
+  LogIn,
+  LogOut,
 } from "lucide-react";
 import { useState, useEffect } from "react";
+
+interface SessionState {
+  authEnabled: boolean;
+  isMockMode: boolean;
+  user: { id: string; name: string; email: string; role: string } | null;
+}
 
 export function Navigation() {
   const pathname = usePathname();
   const [showLinksMenu, setShowLinksMenu] = useState(false);
+  const [session, setSession] = useState<SessionState>({
+    authEnabled: false,
+    isMockMode: true,
+    user: null,
+  });
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/session")
+      .then((r) => r.json())
+      .then((data) => {
+        if (active && data?.success) {
+          setSession({
+            authEnabled: Boolean(data.authEnabled),
+            isMockMode: data.isMockMode !== false,
+            user: data.user || null,
+          });
+        }
+      })
+      .catch(() => {
+        // Keep safe defaults
+      });
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
   const [theme, setTheme] = useState<"dark" | "light">(() => {
     if (typeof window === "undefined") return "dark";
     try {
@@ -183,16 +217,53 @@ export function Navigation() {
             </button>
           </nav>
 
-          {/* Microsoft Graph Mode Badge */}
+          {/* Microsoft Graph Mode Badge & Optional Entra ID Auth Controls */}
           <div className="hidden lg:flex items-center gap-2 pl-3 border-l border-slate-800">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-medium">
+            <div
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border ${
+                session.isMockMode
+                  ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-400"
+                  : "bg-blue-500/10 border-blue-500/25 text-blue-400"
+              }`}
+            >
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                <span
+                  className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                    session.isMockMode ? "bg-emerald-400" : "bg-blue-400"
+                  }`}
+                ></span>
+                <span
+                  className={`relative inline-flex rounded-full h-2 w-2 ${
+                    session.isMockMode ? "bg-emerald-500" : "bg-blue-500"
+                  }`}
+                ></span>
               </span>
               <ShieldCheck className="h-3.5 w-3.5" />
-              <span>MS Graph: Deterministic Mock Mode</span>
+              <span>
+                {session.isMockMode ? "MS Graph: Mock Mode" : "MS Graph: Live Connected"}
+              </span>
             </div>
+
+            {session.authEnabled && (
+              session.user ? (
+                <a
+                  href="/api/auth/logout"
+                  title={`Signed in as ${session.user.name} (${session.user.role})`}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/80 text-xs font-medium transition-colors"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Sign Out</span>
+                </a>
+              ) : (
+                <a
+                  href={`/api/auth/login?returnTo=${encodeURIComponent(pathname || "/recruiter")}`}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>Sign In</span>
+                </a>
+              )
+            )}
           </div>
         </div>
       </div>

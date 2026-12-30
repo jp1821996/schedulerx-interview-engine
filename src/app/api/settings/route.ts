@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
+import { requireRole } from "@/lib/auth";
 import { getGlobalConfig } from "@/lib/config-resolver";
 import { prisma } from "@/lib/prisma";
 import { getErrorMessage } from "@/lib/types";
 
 export async function GET() {
+  const auth = await requireRole(["RECRUITER", "ADMIN"]);
+  if (!auth.authorized) return auth.response;
+
   try {
     const config = await getGlobalConfig();
     return NextResponse.json({ success: true, config });
@@ -33,6 +37,9 @@ function parseBoundedInt(
 }
 
 export async function POST(req: Request) {
+  const auth = await requireRole(["RECRUITER", "ADMIN"]);
+  if (!auth.authorized) return auth.response;
+
   try {
     const body = await req.json();
 

@@ -191,11 +191,81 @@ See [`.env.example`](.env.example) for the complete template:
 | :--- | :--- | :--- |
 | `DATABASE_URL` | `file:./dev.db` | Prisma database connection string |
 | `GRAPH_MOCK_MODE` | `true` | Uses deterministic mock Outlook/Teams/Entra data when `true` |
-| `AZURE_TENANT_ID` | `""` | Azure Entra ID tenant ID (only for live Graph mode) |
-| `AZURE_CLIENT_ID` | `""` | Azure Entra ID app client ID (only for live Graph mode) |
-| `AZURE_CLIENT_SECRET` | `""` | Azure Entra ID app client secret (only for live Graph mode) |
-| `GRAPH_WEBHOOK_SECRET` | `change-me-in-production` | Shared secret for Graph webhook subscription validation |
-| `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` | Base URL for generated portal links |
+| `AUTH_ENABLED` | `false` | Enables Entra ID SSO + RBAC (always forced on in live production) |
+| `AUTH_SECRET` | `""` | Signing secret (≥ 32 chars) for session and OIDC PKCE cookies |
+| `AZURE_TENANT_ID` | `""` | Azure Entra ID tenant ID (live Graph mode / SSO) |
+| `AZURE_CLIENT_ID` | `""` | Azure Entra ID app client ID (live Graph mode / SSO) |
+| `AZURE_CLIENT_SECRET` | `""` | Azure Entra ID app client secret (live Graph mode / SSO) |
+| `GRAPH_WEBHOOK_SECRET` | `change-me-in-production` | Timing-safe `clientState` secret for Graph webhooks (≥ 16 chars live) |
+| `CRON_SECRET` | `""` | Bearer secret protecting `/api/cron/graph-subscriptions` |
+| `ALLOW_DEMO_RESET` | `false` | Explicitly re-enables `/api/candidate/reset` if desired outside mock mode |
+| `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` | Base URL (`https://...` in live mode for OAuth & webhooks) |
+
+---
+
+## Connecting to Live Microsoft 365 / Entra ID (Going Live)
+
+SchedulerX uses the same **dual-mode pattern** for both Microsoft Graph and authentication: local clones run with zero external accounts, and porting to a live corporate tenant requires only `.env` configuration, one cron trigger, and swapping SQLite for PostgreSQL — **no app code rewrites**.
+
+### 1. Register an App in Azure Entra ID
+1. Open **Azure Portal → Microsoft Entra ID → App registrations → New registration**.
+2. Choose **Single tenant** and register a **Web** redirect URI:
+   ```text
+   https://scheduler.yourcompany.com/api/auth/callback
+   ```
+3. Copy the **Directory (tenant) ID** (`AZURE_TENANT_ID`) and **Application (client) ID** (`AZURE_CLIENT_ID`).
+4. Under **Certificates & secrets**, create a client secret (`AZURE_CLIENT_SECRET`).
+5. Under **API permissions → Microsoft Graph → Application permissions**, add and grant **Admin consent** for:
+   - `Calendars.ReadWrite` *(required — Outlook free/busy, creating/cancelling Teams events)*
+   - `User.Read.All` *(optional — enables directory search in "+ Add Panelist"; falls back to manual entry if omitted)*
+6. *(Recommended)* Scope `Calendars.ReadWrite` with **RBAC for Applications in Exchange Online** so the app can access only recruiting/interviewer mailboxes instead of the entire tenant.
+
+### 2. Switch `.env` to Live Mode & Enable SSO
+Generate strong secrets and update `.env`:
+
+```env
+GRAPH_MOCK_MODE="false"
+AUTH_ENABLED="true"
+AUTH_SECRET="<32+ random chars>"
+GRAPH_WEBHOOK_SECRET="<16+ random chars>"
+CRON_SECRET="<24+ random chars>"
+
+AZURE_TENANT_ID="<your-tenant-id>"
+AZURE_CLIENT_ID="<your-client-id>"
+AZURE_CLIENT_SECRET="<your-client-secret>"
+NEXT_PUBLIC_APP_URL="https://scheduler.yourcompany.com"
+```
+
+- Built-in **Entra ID OIDC (Authorization Code + PKCE)** with JWKS ID-token verification (`src/lib/auth.ts`) activates automatically and fails closed in production (`NODE_ENV=production` + `GRAPH_MOCK_MODE="false"`).
+- External candidate booking endpoints (`/api/candidate/slots`, `/book`, `/reschedule`) stay public-by-token.
+- Panelists can only modify their own availability; internal management endpoints require `RECRUITER` or `ADMIN`.
+- `/api/candidate/reset` automatically returns `403 Forbidden` in live mode.
+- The top navigation badge automatically switches from **Mock Mode** to **Live Connected**.
+
+### 3. Migrate SQLite → PostgreSQL (3 Steps)
+The repo defaults to SQLite for zero-config local clones, and [`prisma/schema.prisma`](prisma/schema.prisma) is already PostgreSQL-compatible. For serverless (e.g., Vercel) or multi-user production hosting:
+1. Change `provider = "sqlite"` to `provider = "postgresql"` in `prisma/schema.prisma`.
+2. Point `DATABASE_URL` in `.env` (or your host's environment settings) to your managed Postgres instance (e.g., Neon, Supabase, RDS).
+3. Run:
+   ```bash
+   npx prisma generate && npx prisma db push
+   # (or initialize versioned migrations: npx prisma migrate dev --name init && npx prisma migrate deploy)
+   ```
+
+### 4. Schedule Daily Graph Webhook Subscription Renewal
+Microsoft Graph calendar subscriptions expire roughly every 3 days. This repo includes a stateless renewal manager ([`src/lib/graph-subscriptions.ts`](src/lib/graph-subscriptions.ts) — no extra DB table required) and a bearer-protected endpoint at `POST /api/cron/graph-subscriptions`.
+
+Point any daily scheduler at it:
+
+```bash
+# Example daily cron / GitHub Actions step
+curl -X POST https://scheduler.yourcompany.com/api/cron/graph-subscriptions \
+  -H "Authorization: Bearer $CRON_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"ensureUserEmails":["recruiter@yourcompany.com"]}'
+```
+
+*(On Vercel, add a daily entry in `vercel.json` targeting `/api/cron/graph-subscriptions`.)* Incoming notifications to `/api/webhooks/microsoft-graph` validate `clientState` against `GRAPH_WEBHOOK_SECRET` using constant-time comparison (`crypto.timingSafeEqual`).
 
 ---
 
@@ -212,7 +282,7 @@ See [`.env.example`](.env.example) for the complete template:
 │   └── verify-http-routes.ts
 └── src/
     ├── app/
-    │   ├── api/                  # 11 REST route handlers
+    │   ├── api/                  # 16 REST route handlers (incl. auth & Graph cron)
     │   ├── book/[bookingToken]/  # Candidate self-serve booking portal
     │   ├── panelist/             # Panelist availability & curation portal
     │   ├── recruiter/            # Recruiter operations hub
@@ -223,15 +293,11 @@ See [`.env.example`](.env.example) for the complete template:
 
 ---
 
-## Known Limitations & Production Roadmap
+## Production Notes
 
-This project is intentionally packaged as a **zero-config local showcase** using SQLite and deterministic mock Graph data. Before deploying to production, the following hardening steps are required:
-
-- **Authentication & RBAC:** API routes (`/api/settings`, `/api/panelists`, `/api/candidate/reset`, `/api/stages`, `/api/loops`) currently have no session/role checks. Add Entra ID / NextAuth session enforcement and restrict or disable the demo reset endpoint in production.
-- **Webhook Signature Validation:** Verify incoming Microsoft Graph notifications' `clientState` against `GRAPH_WEBHOOK_SECRET` in `src/app/api/webhooks/microsoft-graph/route.ts`.
-- **Database Migration for Serverless Hosting:** SQLite (`file:./dev.db`) does not persist on serverless platforms like Vercel. Switch `provider = "postgresql"` in `prisma/schema.prisma` and connect a managed database (e.g., Neon or Supabase) for live cloud deployments.
-- **Live Microsoft Graph Permissions:** Configure `Calendars.ReadWrite`, `OnlineMeetings.ReadWrite`, and `User.Read.All` (optional, for directory search) application permissions with admin consent in Azure Entra ID.
+- **Database:** Defaults to SQLite (`file:./dev.db`) for zero-config local exploration; follow the 3-step PostgreSQL instructions above for serverless or multi-user deployments.
 - **Prisma 7 Config Migration:** Move the seed configuration from `package.json#prisma` to `prisma.config.ts` prior to upgrading to Prisma 7.
+- **User Provisioning for SSO:** In live mode, Entra ID sign-in uses default-deny against the Prisma `User` table — seed or insert your initial `ADMIN` / `RECRUITER` user row before signing in.
 
 ---
 

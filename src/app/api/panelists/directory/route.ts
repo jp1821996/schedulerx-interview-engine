@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
+import { requireRole } from "@/lib/auth";
 import { calendarService } from "@/lib/microsoft-graph";
 import { getErrorMessage } from "@/lib/types";
 
 export async function GET(req: Request) {
+  const auth = await requireRole(["RECRUITER", "ADMIN"]);
+  if (!auth.authorized) return auth.response;
+
   try {
     const { searchParams } = new URL(req.url);
     const q = (searchParams.get("q") || "").trim();
