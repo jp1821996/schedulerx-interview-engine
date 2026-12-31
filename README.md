@@ -1,4 +1,4 @@
-# SchedulerX — Enterprise Interview Orchestration Engine
+# SchedulerX — Interview Scheduling & Coordination Engine
 
 ![CI](https://github.com/jp1821996/schedulerx-interview-engine/actions/workflows/ci.yml/badge.svg)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-schedulerx--demo.vercel.app-2563EB?logo=vercel&logoColor=white)](https://schedulerx-demo.vercel.app)
@@ -7,165 +7,160 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6)
 ![Prisma](https://img.shields.io/badge/Prisma-6-2D3748)
 
-**🚀 Try the live interactive demo:** **[https://schedulerx-demo.vercel.app](https://schedulerx-demo.vercel.app)** *(no login required — runs on simulated Outlook calendars backed by Supabase PostgreSQL)*.
+**🚀 Try the live interactive demo:** **[https://schedulerx-demo.vercel.app](https://schedulerx-demo.vercel.app)**
 
-**SchedulerX** is a full-stack internal interview scheduling and calendar orchestration engine built to replace manual recruiting back-and-forth. It combines **dual-layer availability math**, **3-tier cascading governance**, **2-phase saga booking**, and **Microsoft Graph / Entra ID integration** (with a deterministic offline mock mode so anyone can clone and run it with zero external credentials).
-
----
-
-## Product Case Study (PM Perspective)
-
-### The Problem
-Coordinating multi-round technical interviews is a high-friction bottleneck for recruiters, interviewers, and candidates alike:
-- **Email ping-pong:** Finding mutual availability across 2–3 busy engineers and a candidate can take days.
-- **Hidden calendar nuance:** "Free" on Outlook does not mean willing to interview — engineers protect deep-work blocks, hold tentative meetings, and burn out when booked back-to-back.
-- **Fragile edge cases:** Multi-stage loops break silently when a panelist declines after booking, goes Out of Office, misses a response deadline, or two candidates race for the last open slot.
-
-### Users & Jobs-to-be-Done
-| Persona | Core Job | Portal |
-| :--- | :--- | :--- |
-| **Recruiter / Coordinator** | Launch loops, spot blocked rounds early, swap interviewers, and resolve conflicts without spreadsheets | `/recruiter` |
-| **Interviewer (Panelist)** | Offer preferred slots without exposing their entire Outlook calendar, protect daily/weekly limits, and align with co-panelists | `/panelist` |
-| **Candidate** | Pick a time in their own timezone and receive instant Teams confirmation — with safe self-serve rescheduling | `/book/[bookingToken]` |
-| **Talent Ops / Admin** | Set company-wide defaults once while letting teams and interviewers override where needed | `/settings` |
-
-### Key Product Decisions & Tradeoffs
-1. **Selected availability over raw Outlook access (two-layer slot math):** Exposing every free hour maximizes slots but causes pushback and reschedules from interviewers guarding focus time. Asking panelists to pick preferred windows — intersected with live Outlook busy/Out of Office checks — protects interviewer trust, with an explicit recruiter override when deadlines slip.
-2. **3-tier cascading rules (Base → Personal → Per-Round):** Rigid global rules fail across departments, while per-interview setup creates fatigue. Layering defaults with the *strictest* fatigue limit and *largest* break across co-panelists handles both scale and exceptions.
-3. **One link per round + atomic double-booking protection:** External candidates should never need to create an account. Tokenized links reduce drop-off, while just-in-time calendar re-verification + transactional rollback prevent embarrassing double-bookings (especially across back-to-back sequential rounds).
-4. **Role-gated UX + dual-mode architecture:** Panelists never see Recruiter/Settings tabs or other panelists' calendars in live mode, and an offline `Mock Mode` lets stakeholders and engineers evaluate the entire product immediately — while preserving a clean `.env`-only path to live Microsoft 365 / Entra ID SSO, RBAC, and daily webhook renewal.
-5. **Dual-schema deployment tradeoff:** Keeping `prisma/schema.prisma` on SQLite preserves zero-config local clones, while `prisma/schema.postgresql.prisma` powers the live Vercel + Supabase showcase.
-
-### Edge Cases Explicitly Designed For
-- **Panel zero-overlap & co-panelist alignment:** Green overlap guides help the 2nd panelist match slots already offered by the 1st; recruiters get early warnings when overlap drops to zero.
-- **All-day notices vs. Out of Office:** Company-wide 24h banners (e.g., hackathons) can be ignored without accidentally booking over real Out of Office time off.
-- **Sequential back-to-back integrity:** If Round 2 of a same-day chain fails to book, Round 1's Teams invite is automatically rolled back so candidates are never left half-scheduled.
-- **Reschedule guardrails:** Configurable cutoff windows and self-reschedule caps balance candidate flexibility against last-minute panel disruption.
-- **Stale / post-booking conflicts:** Microsoft Graph webhook alerts flip impacted rounds to `Reschedule Needed` when an interviewer modifies or cancels an event directly in Outlook.
-
-### How Success Would Be Measured (Target Metrics)
-- **Time-to-schedule** (loop creation → confirmed booking)
-- **Panelist response time** (assignment → slots submitted within target deadline)
-- **Zero double-booking rate** & **reschedule rate** per interview loop
-- **Interviewer adoption / override rate** (how often recruiters must bypass manual slot selection)
+> *No login required — runs on simulated Outlook calendars backed by Supabase PostgreSQL. Feel free to create interview loops, send reminders, switch timezones, book rounds, or reset demo bookings back to open slots.*
 
 ---
 
-## Screenshots
-
-| Landing Page | Recruiter Operations Hub |
-| :---: | :---: |
-| ![SchedulerX Home](docs/screenshots/home.png) | ![Recruiter Operations Hub](docs/screenshots/recruiter.png) |
-
-| Panelist Availability | Candidate Self-Serve Booking |
-| :---: | :---: |
-| ![Panelist Availability Portal](docs/screenshots/panelist.png) | ![Candidate Booking Portal](docs/screenshots/candidate-booking.png) |
+## Visual Preview
 
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="Scheduling Settings" width="80%" />
+  <img src="docs/screenshots/recruiter.png" alt="SchedulerX Recruiter Operations Hub" width="100%" />
 </p>
 
----
+| Landing Page | Panelist Availability |
+| :---: | :---: |
+| ![SchedulerX Home](docs/screenshots/home.png) | ![Panelist Availability Portal](docs/screenshots/panelist.png) |
 
-## Key Features
-
-### 1. Four Native Interview Topologies
-- **1-on-1 Screen (`ONE_ON_ONE`)** — Single interviewer, curated offer windows intersected with Outlook free/busy.
-- **Multi-Panelist Overlap (`PANEL`)** — Mathematical intersection of all assigned co-panelists' availability, with green overlap highlights in the panelist portal.
-- **Same-Day Sequential (`SAME_DAY_SEQUENTIAL`)** — Contiguous back-to-back rounds respecting maximum gap limits (`maxSequentialGapMinutes`).
-- **Gate-Kept Multi-Stage (`GATE_KEPT_MULTI_STAGE`)** — Subsequent stages stay `LOCKED` until the previous stage outcome is recorded as `PASS`.
-
-### 2. Three-Tier Cascading Configuration Engine
-Scheduling rules resolve dynamically at runtime (`src/lib/config-resolver.ts`):
-
-```text
-Tier 3: Loop / Stage Overrides       (duration, buffer, sequential gap, Outlook fallback)
-   └─► Tier 2: Panelist Preferences  (custom daily/weekly caps, cooldown buffer, tentative policy)
-          └─► Tier 1: Global Config  (org-wide SystemConfig defaults & SLA thresholds)
-```
-
-For multi-panelist rounds, the engine applies the **strictest** daily/weekly caps and **largest** buffer requirement across all assigned interviewers to prevent burnout.
-
-### 3. Two-Phase Saga Booking & Race Prevention
-Booking orchestration (`src/lib/saga-booking.ts`) prevents double-booking collisions:
-1. **JIT Conflict Verification** — Re-checks live Microsoft Graph availability (with buffers) immediately before booking.
-2. **Calendar & Teams Event Provisioning** — Creates the Outlook event and Teams meeting URL via the calendar adapter.
-3. **Atomic Database Commit** — Writes the confirmed `Booking` inside a Prisma transaction, guarding against concurrent bookings on the same stage.
-4. **Automatic Compensation** — If the DB commit fails (or Round 2 of a sequential chain fails), previously created Teams/Outlook events are rolled back automatically.
-
-### 4. Hybrid Panelist Onboarding & Pool Governance
-- **Corporate Directory Search** — Debounced lookup with `AbortController` cancellation, OData single-quote sanitization, and `mail`/`userPrincipalName` fallback (backed by a 10-profile mock directory in offline mode).
-- **Manual Fallback & Auto-Selection** — Inline "+ Add New Panelist" inside loop creation adds and auto-selects panelists without losing in-progress form state.
-- **Timezone-Safe Working Templates** — Local working hours convert safely to UTC with midnight-crossover protection.
-- **Roster Drawer & Cascade Protection** — Blocks accidental deletion of panelists assigned to active interview stages.
-
-### 5. Pre-Flight Feasibility & Collision Recovery
-- Flags **zero-overlap** panel warnings, **timeline collisions**, and **overdue response deadlines** before candidate links are shared.
-- Supports **panelist swaps**, **full Outlook free/busy overrides**, **timeline shifts**, and **post-booking Graph webhook handling** (`src/app/api/webhooks/microsoft-graph/route.ts`).
-
-### 6. Dual-Mode Notifications & Automated Deadline Follow-Ups
-- **In-App Bell Inbox** (`src/components/notification-bell.tsx`) — Live unread count, deep links directly to the relevant panelist round, and mark-read tracking backed by the `Notification` table.
-- **Instant Triggers & Manual `Remind`** — Notifies interviewers automatically on loop creation, stage unlock (`PASS`), and interviewer swaps, plus a cooldown-protected **`Remind`** button on pending unlocked chips in `/recruiter`.
-- **Optional Live Email Delivery** (`src/lib/notifications.ts`) — Sends HTML-escaped emails via Microsoft Graph `Mail.Send` when live mode and `GRAPH_SENDER_EMAIL` are configured (gracefully falling back to in-app).
-- **Daily Overdue Check Cron** (`/api/cron/sla-check`, scheduled in `vercel.json`) — Sends one-time overdue nudges/escalations (`overdueHandledAt`) and automatically enables full Outlook free time when `autoFallbackToOutlookOnSlaExpiry` is turned on.
+| Candidate Self-Serve Booking | Scheduling Settings |
+| :---: | :---: |
+| ![Candidate Booking Portal](docs/screenshots/candidate-booking.png) | ![Scheduling Settings](docs/screenshots/settings.png) |
 
 ---
 
-## Architecture
+## Try It in 60 Seconds
+
+Start from the **[Live Demo](https://schedulerx-demo.vercel.app)**, or jump straight into any persona or interview format:
+
+1. **Act as a Recruiter →** Open **[Recruiter Hub](https://schedulerx-demo.vercel.app/recruiter)**
+   - Click the KPI cards (`Active Loops`, `Action Required`, `Ready for Candidate`, `Confirmed Bookings`) to filter loops.
+   - Click **`+ Create Interview Loop`**, assign an interviewer, and watch the **Bell icon** in the top bar light up with an unread alert.
+   - Open **`Panelists (4)`** to inspect the interviewer pool or **`Add Panelist`** to search the mock company directory.
+2. **Act as an Interviewer →** Open **[Panelist Portal](https://schedulerx-demo.vercel.app/panelist)**
+   - Switch between seeded interviewers (`Alex Chen`, `Elena Rostova`, `Marcus Vance`, `Priya Sharma`).
+   - Compare **1-on-1** vs. **Panel** rounds (co-panelist overlaps highlight in green) or click **`Apply Weekly Template`**.
+3. **Act as a Candidate →** Pick any tokenized booking link below:
+   - **[1-on-1 Architecture Screen](https://schedulerx-demo.vercel.app/book/token-david-arch-1on1)** — Single interviewer (David Kim / Alex Chen)
+   - **[Panel Interview](https://schedulerx-demo.vercel.app/book/token-amina-panel-round)** — Mutual overlap across Elena Rostova & Marcus Vance
+   - **[Back-to-Back Rounds](https://schedulerx-demo.vercel.app/book/token-lucas-round1-seq)** — Same-day sequential rounds booked together
+   - **[Multi-Stage (Pass to Unlock)](https://schedulerx-demo.vercel.app/book/token-sophia-stage2-people)** — Round 2 unlocked after Round 1 passed
+   - Change the **Display Timezone**, confirm a slot, then click **`Reset to Open Slots (Demo)`** to test again.
+4. **Act as an Admin →** Open **[Scheduling Settings](https://schedulerx-demo.vercel.app/settings)**
+   - Adjust company-wide durations, breaks, daily/weekly limits, response deadlines, and Outlook filtering rules.
+
+---
+
+## Product Case Study
+
+### The Problem
+Coordinating multi-round technical interviews creates slowdowns and frustration across three groups at once:
+- **Recruiters** spend hours chasing availability across calendars, spreadsheets, and email threads.
+- **Interviewers** push back when automated tools expose their whole "free" calendar — free on Outlook doesn't mean willing to take an interview during deep work or back-to-back meetings.
+- **Candidates** experience dropped momentum, timezone confusion, or embarrassing reschedules when rounds conflict or panelists go Out of Office.
+
+### Users & Jobs-to-be-Done
+| Persona | Core Job | Workspace |
+| :--- | :--- | :--- |
+| **Recruiter / Coordinator** | Launch loops, spot blocked rounds early, nudge pending interviewers, swap panelists, and resolve conflicts | `/recruiter` |
+| **Interviewer (Panelist)** | Pick preferred open times without exposing their full Outlook calendar, protect daily/weekly limits, and align with co-panelists | `/panelist` |
+| **Candidate** | Book a round in their local timezone with instant Teams confirmation and safe self-serve rescheduling | `/book/[bookingToken]` |
+| **Talent Ops / Admin** | Set company defaults once while letting individuals and specific rounds override when needed | `/settings` |
+
+### Key Product Decisions & Tradeoffs
+1. **Hand-picked availability over raw calendar exposure:** Letting candidates book any empty Outlook hour maximizes slots, but erodes interviewer trust. SchedulerX asks interviewers to select preferred slots — intersected with live Outlook busy / Out of Office checks — while giving recruiters an explicit override when a deadline slips.
+2. **3-layer cascading rules (Company Default → Personal → Per-Round):** Rigid global policies break across departments, while per-interview setup creates fatigue. Cascading defaults apply the *strictest* daily/weekly limit and *largest* break across co-panelists automatically.
+3. **Zero-login candidate links with double-booking protection:** External candidates shouldn't create an account just to pick a time. One-click tokenized links reduce drop-off, while just-in-time calendar re-verification and transactional rollback prevent double-bookings across concurrent requests and back-to-back chains.
+4. **Role-gated UX + dual-mode architecture:** In live mode, signed-in panelists cannot see Recruiter/Settings tabs or other interviewers' availability, and direct visits to `/recruiter` redirect straight to `/panelist`. In demo mode, reviewers explore everything immediately with zero external accounts.
+5. **Dual-schema deployment tradeoff:** Keeping `prisma/schema.prisma` on SQLite preserves zero-config local clones, while `prisma/schema.postgresql.prisma` powers the live Vercel + Supabase PostgreSQL deployment.
+
+### Edge Cases Explicitly Designed For
+- **Panel zero-overlap & alignment:** Green overlap guides help the second interviewer match slots already offered by the first; recruiters get early warnings when mutual overlap drops to zero.
+- **All-day notices vs. Out of Office:** Optional filtering ignores 24h company banners (e.g., hackathons) without ever booking over real Out of Office time off.
+- **Back-to-back integrity:** If Round 2 of a same-day sequential chain fails to book, Round 1's Teams invite is automatically cancelled so candidates are never left half-scheduled.
+- **Reschedule guardrails:** Configurable deadline cutoffs and self-reschedule limits balance candidate flexibility against last-minute panel disruption.
+- **Overdue availability & post-booking changes:** In-app Bell alerts, cooldown-protected **`Remind`** buttons, a daily deadline-check job (`/api/cron/sla-check`) with optional auto-Outlook fallback, and Graph webhook handling flip impacted rounds to `Reschedule Needed` when Outlook events change externally.
+- **Plain-language UX:** Replaced internal jargon (`SLA`, `Tier 1–3`, `Pre-Flight`, `OOF`, `Slot Curation`) with human-readable labels across every screen, aligned light/dark mode contrast, and kept forms focused and compact.
+
+### How Success Would Be Measured (Target Metrics)
+- **Time-to-schedule:** Loop creation → confirmed booking
+- **Interviewer response time:** Assignment → availability submitted within target deadline
+- **Reliability:** Double-booking rate (target: 0%) and post-booking reschedule rate
+- **Override rate:** How often recruiters need to bypass manual slot selection and open full Outlook calendars
+
+### Scope: v1 Shipped vs. v2 Roadmap
+| Shipped in v1 (Live Today) | Intentionally Deferred to v2 (Why) |
+| :--- | :--- |
+| 4 interview formats (`1-on-1`, `Panel`, `Back-to-Back`, `Multi-Stage`) | **ATS integrations** (Greenhouse / Lever / Ashby) — validate core scheduling workflows before building vendor-specific syncs |
+| In-app Bell Inbox, manual `Remind`, optional Graph email (`Mail.Send`), daily overdue check cron | **Teams Bot / Slack DM nudges** — higher adoption than email in engineering orgs, but requires workspace app reviews |
+| Entra ID SSO, RBAC, role-gated UI, Graph webhook renewal endpoint | **Interviewer load-balancing & analytics** — recommend least-loaded trained panelists once real booking history exists |
+| Live Vercel + Supabase demo with deterministic mock Outlook data | **Multi-tenant SaaS accounts** — scoped first for single-company internal deployment |
+
+### How I Built This
+Built as an end-to-end **Product Manager portfolio project** to move beyond static specs: starting from problem framing and workflow design, iterating through live UX and plain-language reviews, edge-case auditing, and shipping a working production prototype using AI-assisted engineering.
+
+---
+
+## Architecture & Tech Stack
 
 ```mermaid
 flowchart TD
     subgraph UI["Next.js 16 App Router UI"]
-        R["Recruiter Hub\n/recruiter"]
-        P["Panelist Portal\n/panelist"]
-        C["Candidate Booking\n/book/[bookingToken]"]
-        S["Admin Settings\n/settings"]
+        R["Recruiter Hub (/recruiter)"]
+        P["Panelist Portal (/panelist)"]
+        C["Candidate Booking (/book/token)"]
+        S["Scheduling Settings (/settings)"]
+        B["Bell Inbox (notification-bell.tsx)"]
     end
 
-    subgraph Engine["Scheduling & Orchestration Layer (src/lib/)"]
-        CR["config-resolver.ts\n3-Tier Cascading Config"]
-        SE["scheduler.ts\nSlot Math & Feasibility"]
-        SB["saga-booking.ts\n2-Phase Saga + Rollback"]
-        MG["microsoft-graph.ts\nLive / Deterministic Mock"]
+    subgraph Engine["Scheduling & Notification Layer (src/lib/)"]
+        CR["config-resolver.ts (3-Layer Rules)"]
+        SE["scheduler.ts (Slot Math & Checks)"]
+        SB["saga-booking.ts (Booking & Rollback)"]
+        NT["notifications.ts (In-App + Mail.Send)"]
+        MG["microsoft-graph.ts (Live / Mock)"]
     end
 
-    subgraph Storage["Data & Integrations"]
-        DB[("Prisma ORM\nSQLite (local) / PostgreSQL (prod)")]
-        MS["Microsoft Graph API\nOutlook + Teams + Entra ID"]
+    subgraph Infra["Cloud & Integrations"]
+        DB["Prisma ORM (SQLite local / Supabase Postgres prod)"]
+        MS["Microsoft Graph API (Outlook, Teams, Entra ID)"]
+        VC["Vercel bom1 + Daily Cron (/api/cron/sla-check)"]
     end
 
-    R --> CR & SE
+    R --> CR & SE & NT
     P --> SE & MG
+    B --> NT
     C --> SB & SE
     S --> CR
+    VC --> NT & DB
 
     CR --> DB
     SE --> DB & MG
     SB --> DB & MG
+    NT --> DB & MS
     MG --> MS
 ```
 
----
-
-## Tech Stack
-
 | Layer | Technology |
 | :--- | :--- |
-| **Framework** | Next.js 16 (App Router, Turbopack), React 19, TypeScript 5 |
-| **Styling** | Tailwind CSS v4, Lucide React, Dark / Light theme toggle |
-| **Database** | Prisma ORM 6 with SQLite locally (PostgreSQL-compatible schema) |
-| **Calendar & Directory** | `@microsoft/microsoft-graph-client`, `@azure/identity` (Live or Mock mode) |
-| **Tooling** | ESLint 9, TypeScript strict mode, TSX script runner, GitHub Actions CI |
+| **Frontend & API** | Next.js 16 (App Router, Turbopack), React 19, TypeScript 5 |
+| **Styling** | Tailwind CSS v4, Lucide React, Light / Dark mode |
+| **Database** | Prisma ORM 6 — SQLite locally, **Supabase PostgreSQL** (with RLS enabled) in production |
+| **Hosting & Jobs** | **Vercel** (`bom1` Mumbai, co-located with Supabase `ap-south-1`), daily Cron Job |
+| **Auth & Security** | Optional Microsoft Entra ID OIDC (PKCE) + JWKS via `jose`, timing-safe webhook/cron checks |
+| **Calendar & Email** | `@microsoft/microsoft-graph-client`, `@azure/identity` (Live or deterministic Mock mode) |
+| **Quality** | ESLint 9, strict TypeScript (`tsc --noEmit`), GitHub Actions CI |
 
 ---
 
-## Quick Start (Local Development)
+## Engineering & Setup Guides
+
+<details>
+<summary><strong>1. Quick Start (Local Development — Zero External Accounts)</strong></summary>
 
 ### Prerequisites
 - **Node.js** 20+ (tested on Node 22 / 24)
 - **npm** 10+
-
-### Setup
 
 ```bash
 # 1. Clone the repository
@@ -175,7 +170,7 @@ cd schedulerx-interview-engine
 # 2. Install dependencies
 npm install
 
-# 3. Copy environment template (defaults to SQLite + Mock Graph Mode)
+# 3. Copy environment template (defaults to SQLite + Mock Mode)
 cp .env.example .env
 
 # 4. Generate Prisma client, push schema, and seed sample loops
@@ -187,135 +182,108 @@ npm run dev
 
 Open **http://localhost:3000**.
 
----
-
-## Demo Portals & Seeded Candidate Links
-
-| Portal | Route | Purpose |
-| :--- | :--- | :--- |
-| **Landing Page** | `/` | Overview & quick links to all portals |
-| **Recruiter Operations Hub** | `/recruiter` | Loop creation, feasibility scans, hot-swaps, panelist pool & onboarding |
-| **Panelist Availability** | `/panelist` | Outlook block overlay, co-panelist overlap guide, 1-click weekly template |
-| **Scheduling Settings** | `/settings` | Company-wide scheduling defaults & policy toggles |
-| **1-on-1 Architecture Screen** | `/book/token-david-arch-1on1` | Single panelist (Alex Chen) |
-| **Multi-Panelist Overlap** | `/book/token-amina-panel-round` | Mutual overlap across Elena Rostova & Marcus Vance |
-| **Same-Day Sequential** | `/book/token-lucas-round1-seq` | Back-to-back contiguous rounds |
-| **Gate-Kept Multi-Stage** | `/book/token-sophia-stage2-people` | Stage 2 unlocked after prior stage clearance |
-
-> Tip: Candidate booking pages include a **Reset Stage** control to clear test bookings and re-test slot selection. Run `npm run db:seed` at any time to restore the full sample dataset.
-
----
-
-## Scripts & Verification
-
+### Scripts & Verification
 ```bash
 npm run dev          # Start Next.js dev server
-npm run build        # Production build
+npm run build        # Local production build
+npm run build:vercel # Generate PostgreSQL Prisma client + Next.js build (Vercel)
 npm run start        # Start production server
-npm run typecheck    # Run TypeScript compiler check (tsc --noEmit)
-npm run lint         # Run ESLint across the repository
+npm run typecheck    # TypeScript compiler check (tsc --noEmit)
+npm run lint         # ESLint across the repository
 npm run setup        # prisma generate && prisma db push && prisma db seed
+npm run db:push:pg   # Push prisma/schema.postgresql.prisma to PostgreSQL
 npm run db:seed      # Reset and re-seed sample interview data
 ```
 
-Additional verification scripts in `scripts/`:
-
+Verification scripts in `scripts/`:
 ```bash
-npx tsx scripts/verify-milestone-2.ts          # Core engine, saga rollback & outcome gating
-npx tsx scripts/verify-panelist-onboarding.ts  # Directory search, onboarding & deletion guards (requires dev server)
-npx tsx scripts/verify-http-routes.ts          # HTTP 200 smoke test across all routes (requires dev server)
+npx tsx scripts/verify-milestone-2.ts          # Core engine, booking rollback & stage gating
+npx tsx scripts/verify-panelist-onboarding.ts  # Directory search, onboarding & deletion guards (requires running server)
+npx tsx scripts/verify-http-routes.ts          # HTTP smoke test across routes (requires running server)
 ```
 
----
+</details>
 
-## Environment Variables
+<details>
+<summary><strong>2. Environment Variables</strong></summary>
 
 See [`.env.example`](.env.example) for the complete template:
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `DATABASE_URL` | `file:./dev.db` | Prisma database connection string |
-| `GRAPH_MOCK_MODE` | `true` | Uses deterministic mock Outlook/Teams/Entra data when `true` |
+| `DATABASE_URL` | `file:./dev.db` | Prisma database URL (SQLite locally; Supabase transaction pooler `6543` with `?pgbouncer=true` on Vercel) |
+| `DIRECT_URL` | `""` | PostgreSQL direct/session pooler URL (`5432`) for `schema.postgresql.prisma` migrations |
+| `GRAPH_MOCK_MODE` | `true` | Uses deterministic mock Outlook/Teams/Directory data when `true` |
 | `AUTH_ENABLED` | `false` | Enables Entra ID SSO + RBAC (always forced on in live production) |
 | `AUTH_SECRET` | `""` | Signing secret (≥ 32 chars) for session and OIDC PKCE cookies |
-| `AZURE_TENANT_ID` | `""` | Azure Entra ID tenant ID (live Graph mode / SSO) |
-| `AZURE_CLIENT_ID` | `""` | Azure Entra ID app client ID (live Graph mode / SSO) |
-| `AZURE_CLIENT_SECRET` | `""` | Azure Entra ID app client secret (live Graph mode / SSO) |
+| `AZURE_TENANT_ID` | `""` | Azure Entra ID tenant ID (live mode / SSO) |
+| `AZURE_CLIENT_ID` | `""` | Azure Entra ID app client ID (live mode / SSO) |
+| `AZURE_CLIENT_SECRET` | `""` | Azure Entra ID app client secret (live mode / SSO) |
 | `GRAPH_WEBHOOK_SECRET` | `change-me-in-production` | Timing-safe `clientState` secret for Graph webhooks (≥ 16 chars live) |
 | `GRAPH_SENDER_EMAIL` | `""` | Optional sender mailbox for real Graph `Mail.Send` emails in live mode |
-| `CRON_SECRET` | `""` | Bearer secret protecting `/api/cron/graph-subscriptions` and `/api/cron/sla-check` |
-| `ALLOW_DEMO_RESET` | `false` | Explicitly re-enables `/api/candidate/reset` if desired outside mock mode |
-| `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` | Base URL (`https://...` in live mode for OAuth & webhooks) |
+| `CRON_SECRET` | `""` | Bearer secret protecting `/api/cron/sla-check` and `/api/cron/graph-subscriptions` |
+| `ALLOW_DEMO_RESET` | `false` | Re-enables `/api/candidate/reset` outside mock mode if explicitly needed |
+| `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` | Base URL (`https://...` in live mode for OAuth & email links) |
 
----
+</details>
 
-## Connecting to Live Microsoft 365 / Entra ID (Going Live)
+<details>
+<summary><strong>3. Connecting to Live Microsoft 365 / Entra ID (Going Live)</strong></summary>
 
-SchedulerX uses the same **dual-mode pattern** for both Microsoft Graph and authentication: local clones run with zero external accounts, and porting to a live corporate tenant requires only `.env` configuration, one cron trigger, and swapping SQLite for PostgreSQL — **no app code rewrites**.
+SchedulerX uses a **dual-mode pattern** so moving from offline demo to a live company tenant requires only environment variables and Azure consent — no application code rewrites.
 
-### 1. Register an App in Azure Entra ID
+#### Step 1 — Register an App in Azure Entra ID
 1. Open **Azure Portal → Microsoft Entra ID → App registrations → New registration**.
-2. Choose **Single tenant** and register a **Web** redirect URI:
+2. Choose **Single tenant** and add a **Web** redirect URI:
    ```text
    https://scheduler.yourcompany.com/api/auth/callback
    ```
-3. Copy the **Directory (tenant) ID** (`AZURE_TENANT_ID`) and **Application (client) ID** (`AZURE_CLIENT_ID`).
-4. Under **Certificates & secrets**, create a client secret (`AZURE_CLIENT_SECRET`).
-5. Under **API permissions → Microsoft Graph → Application permissions**, add and grant **Admin consent** for:
-   - `Calendars.ReadWrite` *(required — Outlook free/busy, creating/cancelling Teams events)*
-   - `User.Read.All` *(optional — enables directory search in "+ Add Panelist"; falls back to manual entry if omitted)*
-6. *(Recommended)* Scope `Calendars.ReadWrite` with **RBAC for Applications in Exchange Online** so the app can access only recruiting/interviewer mailboxes instead of the entire tenant.
+3. Copy **Directory (tenant) ID** (`AZURE_TENANT_ID`) and **Application (client) ID** (`AZURE_CLIENT_ID`), then create a client secret (`AZURE_CLIENT_SECRET`).
+4. Under **API permissions → Microsoft Graph → Application permissions**, add and grant **Admin consent** for:
+   - `Calendars.ReadWrite` *(required — Outlook free/busy and Teams meeting creation/cancellation)*
+   - `User.Read.All` *(optional — enables corporate directory search in `Add Panelist`; falls back to manual entry)*
+   - `Mail.Send` *(optional — enables real email notifications when `GRAPH_SENDER_EMAIL` is set; otherwise stays in-app)*
+5. *(Recommended)* Scope mailbox permissions via **RBAC for Applications in Exchange Online** so the app accesses only recruiting/interviewer mailboxes.
 
-### 2. Switch `.env` to Live Mode & Enable SSO
-Generate strong secrets and update `.env`:
-
+#### Step 2 — Switch `.env` to Live Mode & Enable SSO
 ```env
 GRAPH_MOCK_MODE="false"
 AUTH_ENABLED="true"
 AUTH_SECRET="<32+ random chars>"
 GRAPH_WEBHOOK_SECRET="<16+ random chars>"
 CRON_SECRET="<24+ random chars>"
+GRAPH_SENDER_EMAIL="interviews@yourcompany.com"
 
 AZURE_TENANT_ID="<your-tenant-id>"
 AZURE_CLIENT_ID="<your-client-id>"
 AZURE_CLIENT_SECRET="<your-client-secret>"
 NEXT_PUBLIC_APP_URL="https://scheduler.yourcompany.com"
 ```
+- Entra ID OIDC (Authorization Code + PKCE) with JWKS verification activates automatically and fails closed in production.
+- External candidate booking links remain public-by-token; `/api/candidate/reset` returns `403` automatically.
+- Signed-in panelists can only view/edit their own availability and notifications; recruiter/settings tabs are hidden and redirected to `/panelist`.
+- Top nav status badge switches automatically from **Mock Mode** to **Outlook Connected**.
+- Provision your initial `ADMIN` / `RECRUITER` user row in the `User` table before first sign-in (default-deny).
 
-- Built-in **Entra ID OIDC (Authorization Code + PKCE)** with JWKS ID-token verification (`src/lib/auth.ts`) activates automatically and fails closed in production (`NODE_ENV=production` + `GRAPH_MOCK_MODE="false"`).
-- External candidate booking endpoints (`/api/candidate/slots`, `/book`, `/reschedule`) stay public-by-token.
-- Panelists can only **view and modify** their own availability (and recruiter/settings tabs are hidden and redirected to `/panelist`); internal management endpoints require `RECRUITER` or `ADMIN`.
-- `/api/candidate/reset` automatically returns `403 Forbidden` in live mode.
-- The top navigation badge automatically switches from **Mock Mode** to **Outlook Connected**.
+#### Step 3 — Deploying on Vercel + PostgreSQL (e.g., Supabase)
+- [`prisma/schema.postgresql.prisma`](prisma/schema.postgresql.prisma) is ready to deploy with `DATABASE_URL` (pooler `6543`, `?pgbouncer=true`) and `DIRECT_URL` (`5432`).
+- Set Vercel's build command to `npm run build:vercel` (`prisma generate --schema=prisma/schema.postgresql.prisma && next build`).
+- Enable Row Level Security (default-deny) on all `public` tables in Supabase so the PostgREST Data API stays locked down while Prisma connects server-side.
 
-### 3. Migrate SQLite → PostgreSQL (3 Steps)
-The repo defaults to SQLite for zero-config local clones, and [`prisma/schema.prisma`](prisma/schema.prisma) is already PostgreSQL-compatible. For serverless (e.g., Vercel) or multi-user production hosting:
-1. Change `provider = "sqlite"` to `provider = "postgresql"` in `prisma/schema.prisma`.
-2. Point `DATABASE_URL` in `.env` (or your host's environment settings) to your managed Postgres instance (e.g., Neon, Supabase, RDS).
-3. Run:
-   ```bash
-   npx prisma generate && npx prisma db push
-   # (or initialize versioned migrations: npx prisma migrate dev --name init && npx prisma migrate deploy)
-   ```
+#### Step 4 — Scheduled Jobs
+- **`/api/cron/sla-check`** is already scheduled daily in [`vercel.json`](vercel.json) (`0 3 * * *` — 8:30 AM IST) and requires `CRON_SECRET`.
+- **`/api/cron/graph-subscriptions`** renews live Microsoft Graph calendar webhooks (which expire every ~3 days):
+  ```bash
+  curl -X POST https://scheduler.yourcompany.com/api/cron/graph-subscriptions \
+    -H "Authorization: Bearer $CRON_SECRET" \
+    -H "Content-Type: application/json" \
+    -d '{"ensureUserEmails":["recruiter@yourcompany.com"]}'
+  ```
 
-### 4. Schedule Daily Graph Webhook Subscription Renewal
-Microsoft Graph calendar subscriptions expire roughly every 3 days. This repo includes a stateless renewal manager ([`src/lib/graph-subscriptions.ts`](src/lib/graph-subscriptions.ts) — no extra DB table required) and a bearer-protected endpoint at `POST /api/cron/graph-subscriptions`.
+</details>
 
-Point any daily scheduler at it:
-
-```bash
-# Example daily cron / GitHub Actions step
-curl -X POST https://scheduler.yourcompany.com/api/cron/graph-subscriptions \
-  -H "Authorization: Bearer $CRON_SECRET" \
-  -H "Content-Type: application/json" \
-  -d '{"ensureUserEmails":["recruiter@yourcompany.com"]}'
-```
-
-*(On Vercel, `vercel.json` already runs `/api/cron/sla-check` daily once `CRON_SECRET` is configured; add a daily entry for `/api/cron/graph-subscriptions` as well when enabling live Outlook webhooks.)* Incoming notifications to `/api/webhooks/microsoft-graph` validate `clientState` against `GRAPH_WEBHOOK_SECRET` using constant-time comparison (`crypto.timingSafeEqual`).
-
----
-
-## Project Structure
+<details>
+<summary><strong>4. Project Structure</strong></summary>
 
 ```text
 ├── .github/workflows/ci.yml      # GitHub Actions: typecheck, lint, build
@@ -323,9 +291,9 @@ curl -X POST https://scheduler.yourcompany.com/api/cron/graph-subscriptions \
 ├── prisma/
 │   ├── schema.prisma             # 8 relational models (SQLite local default)
 │   ├── schema.postgresql.prisma  # Same 8 models for Vercel + Supabase PostgreSQL
-│   └── seed.ts                   # Deterministic sample dataset across all 4 loop formats
+│   └── seed.ts                   # Deterministic sample dataset across all 4 formats
 ├── scripts/
-│   ├── verify-milestone-2.ts     # Core engine & saga verification suite
+│   ├── verify-milestone-2.ts     # Core engine & rollback verification suite
 │   ├── verify-panelist-onboarding.ts
 │   └── verify-http-routes.ts
 └── src/
@@ -336,16 +304,12 @@ curl -X POST https://scheduler.yourcompany.com/api/cron/graph-subscriptions \
     │   ├── recruiter/            # Recruiter operations hub
     │   └── settings/             # Scheduling settings (company defaults)
     ├── components/               # Reusable UI primitives, Bell inbox, modal & roster drawer
-    └── lib/                      # Config resolver, scheduler, saga engine, notifications, Graph adapter
+    └── lib/                      # Config resolver, scheduler, booking engine, notifications, Graph adapter
 ```
 
----
+> **Prisma 7 note:** Move seed config from `package.json#prisma` to `prisma.config.ts` prior to upgrading to Prisma 7.
 
-## Production Notes
-
-- **Database:** Defaults to SQLite (`file:./dev.db`) for zero-config local exploration; follow the 3-step PostgreSQL instructions above for serverless or multi-user deployments.
-- **Prisma 7 Config Migration:** Move the seed configuration from `package.json#prisma` to `prisma.config.ts` prior to upgrading to Prisma 7.
-- **User Provisioning for SSO:** In live mode, Entra ID sign-in uses default-deny against the Prisma `User` table — seed or insert your initial `ADMIN` / `RECRUITER` user row before signing in.
+</details>
 
 ---
 
