@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { recordInterviewOutcome } from "@/lib/saga-booking";
 import { calendarService } from "@/lib/microsoft-graph";
+import { notifyPanelistToSubmitSlots } from "@/lib/notifications";
 import { getErrorMessage } from "@/lib/types";
 
 export async function PATCH(req: Request) {
@@ -123,6 +124,22 @@ export async function PATCH(req: Request) {
         );
       }
 
+      // Notify replacement interviewer outside the DB transaction
+      if (stage.status !== "LOCKED") {
+        const cfg = await prisma.systemConfig.findUnique({
+          where: { id: "global_default" },
+          select: { panelistSlotResponseSlaHours: true },
+        });
+        await notifyPanelistToSubmitSlots({
+          panelistId: newPanelistId,
+          stageId,
+          stageTitle: stage.title,
+          candidateName: stage.loop.candidateName,
+          slaHours: cfg?.panelistSlotResponseSlaHours ?? 24,
+          type: "PANELIST_SWAPPED",
+        }).catch((err) => console.warn("[Swap] Notification failed:", err));
+      }
+
       return NextResponse.json({
         success: true,
         message: "Panelist swapped successfully. Stage updated.",
@@ -200,19 +217,45 @@ export async function PATCH(req: Request) {
 
     // 5. Allow Out-of-Order Stage Execution (Edge Case 5)
     if (action === "toggle_strict_order") {
-      const stage = await prisma.interviewStage.findUnique({ where: { id: stageId } });
+      const stage = await prisma.interviewStage.findUnique({
+        where: { id: stageId },
+        include: {
+          loop: { select: { candidateName: true } },
+          panelists: { select: { panelistId: true, hasSubmittedSlots: true } },
+        },
+      });
       if (!stage) {
         return NextResponse.json({ success: false, error: "Stage not found." }, { status: 404 });
       }
       const currentVal = stage.isStrictOrder;
+      const wasLocked = stage.status === "LOCKED";
 
       const updated = await prisma.interviewStage.update({
         where: { id: stageId },
         data: {
           isStrictOrder: !currentVal,
-          status: stage.status === "LOCKED" ? "AWAITING_PANELIST_SLOTS" : stage.status,
+          status: wasLocked ? "AWAITING_PANELIST_SLOTS" : stage.status,
         },
       });
+
+      if (wasLocked) {
+        const cfg = await prisma.systemConfig.findUnique({
+          where: { id: "global_default" },
+          select: { panelistSlotResponseSlaHours: true },
+        });
+        for (const sp of stage.panelists) {
+          if (!sp.hasSubmittedSlots) {
+            await notifyPanelistToSubmitSlots({
+              panelistId: sp.panelistId,
+              stageId: stage.id,
+              stageTitle: stage.title,
+              candidateName: stage.loop.candidateName,
+              slaHours: cfg?.panelistSlotResponseSlaHours ?? 24,
+              type: "STAGE_UNLOCKED",
+            }).catch((err) => console.warn("[Unlock] Notification failed:", err));
+          }
+        }
+      }
 
       return NextResponse.json({
         success: true,

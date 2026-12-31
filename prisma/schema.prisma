@@ -57,6 +57,7 @@ model User {
   assignedStages              StagePanelist[]
   createdLoops                InterviewLoop[]        @relation("RecruiterLoops")
   markedWindows               PanelistMarkedWindow[]
+  notifications               Notification[]
 
   createdAt                   DateTime               @default(now())
   updatedAt                   DateTime               @updatedAt
@@ -136,6 +137,8 @@ model StagePanelist {
   isLead                      Boolean        @default(false)
   hasSubmittedSlots           Boolean        @default(false)
   slaDeadline                 DateTime?      // When panelist is expected to submit slots
+  lastRemindedAt              DateTime?      // Last manual or automated nudge timestamp
+  overdueHandledAt            DateTime?      // Tracks one-time overdue escalation / auto-fallback
 
   createdAt                   DateTime       @default(now())
   updatedAt                   DateTime       @updatedAt
@@ -183,4 +186,23 @@ model Booking {
 
   @@index([stageId, status])
   @@index([status, startTime, endTime])
+}
+
+// -------------------------------------------------------------
+// 8. IN-APP & EMAIL NOTIFICATIONS LOG
+// -------------------------------------------------------------
+model Notification {
+  id          String    @id @default(cuid())
+  recipientId String
+  recipient   User      @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  type        String    // "STAGE_ASSIGNED", "STAGE_UNLOCKED", "PANELIST_SWAPPED", "REMINDER", "SLA_OVERDUE", "AUTO_FALLBACK_APPLIED"
+  title       String
+  body        String
+  href        String?
+  channel     String    @default("IN_APP") // "IN_APP" | "EMAIL"
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([recipientId, readAt])
+  @@index([createdAt])
 }

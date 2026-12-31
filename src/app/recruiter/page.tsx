@@ -26,6 +26,7 @@ import {
   Filter,
   ChevronDown,
   User,
+  Bell,
 } from "lucide-react";
 
 interface FeasibilityStatus {
@@ -142,6 +143,7 @@ function RecruiterDashboardContent() {
   const [swapOldPanelistId, setSwapOldPanelistId] = useState("");
   const [swapNewPanelistId, setSwapNewPanelistId] = useState("");
   const [shiftDays, setShiftDays] = useState(2);
+  const [remindingKey, setRemindingKey] = useState<string | null>(null);
 
   // Create Loop Form State
   const [newLoop, setNewLoop] = useState<{
@@ -289,6 +291,7 @@ function RecruiterDashboardContent() {
       if (data.success) {
         setNotification({ type: "success", text: data.message });
         setCollisionModalStage(null);
+        window.dispatchEvent(new Event("schedulerx:notifications-updated"));
         await loadData();
       } else {
         setNotification({ type: "error", text: data.error || "Action failed." });
@@ -319,8 +322,13 @@ function RecruiterDashboardContent() {
 
       const data = await res.json();
       if (data.success) {
-        setNotification({ type: "success", text: `Loop "${newLoop.title}" created successfully!` });
+        const notifiedSuffix =
+          typeof data.notifiedCount === "number" && data.notifiedCount > 0
+            ? ` Notified ${data.notifiedCount} interviewer${data.notifiedCount === 1 ? "" : "s"}.`
+            : "";
+        setNotification({ type: "success", text: `Loop "${newLoop.title}" created successfully!${notifiedSuffix}` });
         setShowCreateModal(false);
+        window.dispatchEvent(new Event("schedulerx:notifications-updated"));
         await loadData();
       } else {
         setNotification({ type: "error", text: data.error || "Failed to create loop." });
@@ -329,6 +337,29 @@ function RecruiterDashboardContent() {
       setNotification({ type: "error", text: getErrorMessage(err, "Failed to create loop.") });
     } finally {
       setActionLoading(false);
+    }
+  }
+
+  async function sendReminder(stageId: string, panelistId: string) {
+    const key = `${stageId}:${panelistId}`;
+    try {
+      setRemindingKey(key);
+      const res = await fetch("/api/notifications/remind", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stageId, panelistId }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setNotification({ type: "success", text: data.message });
+        window.dispatchEvent(new Event("schedulerx:notifications-updated"));
+      } else {
+        setNotification({ type: "error", text: data.error || "Could not send reminder." });
+      }
+    } catch (err: unknown) {
+      setNotification({ type: "error", text: getErrorMessage(err, "Could not send reminder.") });
+    } finally {
+      setRemindingKey(null);
     }
   }
 
@@ -866,6 +897,22 @@ function RecruiterDashboardContent() {
                                   }`}
                                   title={sp.hasSubmittedSlots ? "Slots Offered" : "Awaiting Availability"}
                                 />
+                                {!sp.hasSubmittedSlots &&
+                                  stage.status !== "LOCKED" &&
+                                  stage.status !== "BOOKED" &&
+                                  stage.status !== "COMPLETED_PASSED" &&
+                                  stage.status !== "COMPLETED_REJECTED" && (
+                                    <button
+                                      type="button"
+                                      disabled={remindingKey === `${stage.id}:${sp.panelistId}`}
+                                      onClick={() => sendReminder(stage.id, sp.panelistId)}
+                                      title={`Send availability reminder to ${sp.panelist.name}`}
+                                      className="cursor-pointer ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-500/10 dark:hover:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30 text-[10px] font-semibold transition-colors disabled:opacity-50"
+                                    >
+                                      <Bell className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                                      <span>{remindingKey === `${stage.id}:${sp.panelistId}` ? "Sending..." : "Remind"}</span>
+                                    </button>
+                                  )}
                               </div>
                             ))}
                           </div>

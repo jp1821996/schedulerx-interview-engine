@@ -2,6 +2,7 @@ import { prisma } from "./prisma";
 import { resolveConfig } from "./config-resolver";
 import { calendarService } from "./microsoft-graph";
 import { mergeIntervals } from "./scheduler";
+import { notifyPanelistToSubmitSlots } from "./notifications";
 import { BookingCreationResult, ContiguousRound, getErrorMessage } from "./types";
 
 function escapeHtml(raw: string): string {
@@ -517,7 +518,10 @@ export async function recordInterviewOutcome(params: {
           recruiter: true,
           stages: {
             orderBy: { stageOrder: "asc" },
-            include: { bookings: true },
+            include: {
+              bookings: true,
+              panelists: { select: { panelistId: true, hasSubmittedSlots: true } },
+            },
           },
         },
       },
@@ -555,6 +559,11 @@ export async function recordInterviewOutcome(params: {
   }
 
   const eventsToCancel: string[] = [];
+  let unlockedStage: {
+    id: string;
+    title: string;
+    panelists: { panelistId: string; hasSubmittedSlots: boolean }[];
+  } | null = null;
 
   await prisma.$transaction(async (tx) => {
     // 1. Update current stage
@@ -581,6 +590,11 @@ export async function recordInterviewOutcome(params: {
           where: { id: nextStage.id },
           data: { status: "AWAITING_PANELIST_SLOTS" },
         });
+        unlockedStage = {
+          id: nextStage.id,
+          title: nextStage.title,
+          panelists: nextStage.panelists,
+        };
       }
     }
 
@@ -619,6 +633,38 @@ export async function recordInterviewOutcome(params: {
     );
     if (!cancelled) {
       console.warn("[Outcome] WARNING: Failed to cancel dependent Outlook event:", evtId);
+    }
+  }
+
+  // Notify panelists on newly unlocked stage AFTER the DB transaction commits
+  if (unlockedStage) {
+    const stageToNotify = unlockedStage as {
+      id: string;
+      title: string;
+      panelists: { panelistId: string; hasSubmittedSlots: boolean }[];
+    };
+    const cfg = await prisma.systemConfig.findUnique({
+      where: { id: "global_default" },
+      select: { panelistSlotResponseSlaHours: true },
+    });
+    const slaHours = cfg?.panelistSlotResponseSlaHours ?? 24;
+    const slaDeadline = new Date(Date.now() + slaHours * 60 * 60 * 1000);
+
+    for (const sp of stageToNotify.panelists) {
+      if (!sp.hasSubmittedSlots) {
+        await prisma.stagePanelist.updateMany({
+          where: { stageId: stageToNotify.id, panelistId: sp.panelistId },
+          data: { slaDeadline },
+        });
+        await notifyPanelistToSubmitSlots({
+          panelistId: sp.panelistId,
+          stageId: stageToNotify.id,
+          stageTitle: stageToNotify.title,
+          candidateName: loop.candidateName,
+          slaHours,
+          type: "STAGE_UNLOCKED",
+        }).catch((err) => console.warn("[Outcome] Unlock notification failed:", err));
+      }
     }
   }
 

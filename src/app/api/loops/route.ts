@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { performPreFlightFeasibilityScan } from "@/lib/scheduler";
+import { notifyPanelistToSubmitSlots } from "@/lib/notifications";
 import { getErrorMessage } from "@/lib/types";
 
 export async function GET() {
@@ -125,6 +126,15 @@ export async function POST(req: Request) {
       );
     }
 
+    const globalConfig = await prisma.systemConfig.findUnique({
+      where: { id: "global_default" },
+      select: { panelistSlotResponseSlaHours: true },
+    });
+    const slaHours = globalConfig?.panelistSlotResponseSlaHours ?? 24;
+    const slaDeadline = new Date(Date.now() + slaHours * 60 * 60 * 1000);
+
+    const pendingNotifications: { panelistId: string; stageId: string; stageTitle: string }[] = [];
+
     const newLoop = await prisma.$transaction(async (tx) => {
       const loop = await tx.interviewLoop.create({
         data: {
@@ -145,6 +155,9 @@ export async function POST(req: Request) {
         const st = stages[i];
         const isFirstStage = i === 0;
 
+        const stageStatus =
+          isFirstStage || format !== "GATE_KEPT_MULTI_STAGE" ? "AWAITING_PANELIST_SLOTS" : "LOCKED";
+
         const stage = await tx.interviewStage.create({
           data: {
             loopId: loop.id,
@@ -163,7 +176,7 @@ export async function POST(req: Request) {
                 ? Math.max(0, Math.min(120, Math.round(Number(st.maxSequentialGapMins))))
                 : null,
             isStrictOrder: st.isStrictOrder ?? true,
-            status: isFirstStage || format !== "GATE_KEPT_MULTI_STAGE" ? "AWAITING_PANELIST_SLOTS" : "LOCKED",
+            status: stageStatus,
           },
         });
 
@@ -175,16 +188,39 @@ export async function POST(req: Request) {
               panelistId: panelistIds[pIdx],
               isLead: pIdx === 0,
               hasSubmittedSlots: false,
-              slaDeadline: new Date(Date.now() + 24 * 60 * 60 * 1000),
+              slaDeadline: stageStatus === "LOCKED" ? null : slaDeadline,
             },
           });
+          if (stageStatus !== "LOCKED") {
+            pendingNotifications.push({
+              panelistId: panelistIds[pIdx],
+              stageId: stage.id,
+              stageTitle: stage.title,
+            });
+          }
         }
       }
 
       return loop;
     });
 
-    return NextResponse.json({ success: true, loop: newLoop });
+    // Dispatch in-app / email notifications outside the DB transaction
+    for (const target of pendingNotifications) {
+      await notifyPanelistToSubmitSlots({
+        panelistId: target.panelistId,
+        stageId: target.stageId,
+        stageTitle: target.stageTitle,
+        candidateName,
+        slaHours,
+        type: "STAGE_ASSIGNED",
+      }).catch((err) => console.warn("[CreateLoop] Notification failed:", err));
+    }
+
+    return NextResponse.json({
+      success: true,
+      loop: newLoop,
+      notifiedCount: pendingNotifications.length,
+    });
   } catch (error: unknown) {
     return NextResponse.json(
       { success: false, error: getErrorMessage(error, "Failed to create loop") },

@@ -15,6 +15,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
+import { NotificationBell } from "@/components/notification-bell";
 
 interface SessionState {
   authEnabled: boolean;
@@ -272,6 +273,9 @@ export function Navigation() {
             {session.isMockMode === true && (
               <div className="h-5 w-px bg-slate-800 hidden sm:block" aria-hidden="true" />
             )}
+
+            {/* In-App Notification Bell */}
+            <NotificationBell />
 
             {/* Admin & Tier Settings Gear Icon */}
             {canShowSettings && (
