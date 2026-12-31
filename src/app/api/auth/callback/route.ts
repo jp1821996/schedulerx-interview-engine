@@ -105,8 +105,15 @@ export async function GET(req: Request) {
       role: dbUser.role as UserRole,
     });
 
+    const isRestrictedForPanelist =
+      dbUser.role === "PANELIST" &&
+      (tx.returnTo === "/" ||
+        tx.returnTo.startsWith("/recruiter") ||
+        tx.returnTo.startsWith("/settings"));
+    const finalReturnTo = isRestrictedForPanelist ? "/panelist" : tx.returnTo;
+
     const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
-    const response = NextResponse.redirect(`${appUrl}${tx.returnTo}`);
+    const response = NextResponse.redirect(`${appUrl}${finalReturnTo}`);
     response.cookies.set(SESSION_COOKIE_NAME, sessionToken, getSessionCookieOptions());
     response.cookies.delete(OIDC_TX_COOKIE_NAME);
     return response;

@@ -108,13 +108,18 @@ export function Navigation() {
     }
   }
 
+  const isPanelistOnly = session.authEnabled && session.user?.role === "PANELIST";
+  const homeHref = isPanelistOnly ? "/panelist" : "/recruiter";
+
   const navItems = [
-    { label: "Recruiter Hub", fullLabel: "Recruiter Dashboard", href: "/recruiter", icon: Briefcase },
+    ...(!isPanelistOnly
+      ? [{ label: "Recruiter Hub", fullLabel: "Recruiter Dashboard", href: "/recruiter", icon: Briefcase }]
+      : []),
     { label: "Panelist Portal", fullLabel: "Panelist Availability", href: "/panelist", icon: Users },
   ];
 
   const isSettingsActive = pathname.startsWith("/settings");
-  const canShowSettings = !(session.authEnabled && session.user?.role === "PANELIST");
+  const canShowSettings = !isPanelistOnly;
 
   const candidateLinks = [
     {
@@ -124,21 +129,21 @@ export function Navigation() {
       color: "bg-blue-500/20 text-blue-400 border-blue-500/30",
     },
     {
-      title: "Amina Al-Mansoor (Panel Overlap)",
+      title: "Amina Al-Mansoor (Panel)",
       href: "/book/token-amina-panel-round",
-      badge: "Panel (Multi-Panelist)",
+      badge: "Panel Interview",
       color: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30",
     },
     {
-      title: "Lucas Silva (Back-to-Back Sequential)",
+      title: "Lucas Silva (Back-to-Back Rounds)",
       href: "/book/token-lucas-round1-seq",
-      badge: "Same-Day Back-to-Back",
+      badge: "Back-to-Back Rounds",
       color: "bg-purple-500/20 text-purple-400 border-purple-500/30",
     },
     {
-      title: "Sophia Bennett (Gate-Kept Stage 2)",
+      title: "Sophia Bennett (Multi-Stage Round 2)",
       href: "/book/token-sophia-stage2-people",
-      badge: "Gate-Kept Multi-Stage",
+      badge: "Multi-Stage (Pass to Unlock)",
       color: "bg-amber-500/20 text-amber-400 border-amber-500/30",
     },
   ];
@@ -152,14 +157,14 @@ export function Navigation() {
             {/* Logo & Compact Runtime Status */}
             <div className="flex items-center gap-3 shrink-0 min-w-0">
               <Link
-                href="/recruiter"
+                href={homeHref}
                 aria-label="SchedulerX Home"
                 className="h-9 w-9 shrink-0 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20"
               >
                 <Calendar className="h-5 w-5 text-white" aria-hidden="true" />
               </Link>
               <div className="min-w-0 flex flex-col justify-center">
-                <Link href="/recruiter" className="text-base font-bold tracking-tight text-white flex items-center gap-2 whitespace-nowrap leading-tight">
+                <Link href={homeHref} className="text-base font-bold tracking-tight text-white flex items-center gap-2 whitespace-nowrap leading-tight">
                   <span>SchedulerX</span>
                   <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/25 whitespace-nowrap">
                     Enterprise
@@ -184,7 +189,7 @@ export function Navigation() {
                           }`}
                         />
                       </span>
-                      <span>{session.isMockMode ? "Graph: Mock Mode" : "Graph: Live"}</span>
+                      <span>{session.isMockMode ? "Mock Mode" : "Outlook Connected"}</span>
                     </span>
                   )}
                 </div>
@@ -272,8 +277,8 @@ export function Navigation() {
             {canShowSettings && (
               <Link
                 href="/settings"
-                aria-label="Admin & Tier Settings"
-                title="Admin & Tier Settings"
+                aria-label="Scheduling Settings"
+                title="Scheduling Settings"
                 aria-current={isSettingsActive ? "page" : undefined}
                 className={`flex items-center justify-center h-9 w-9 shrink-0 rounded-xl border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                   isSettingsActive

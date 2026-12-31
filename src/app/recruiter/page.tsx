@@ -197,6 +197,15 @@ function RecruiterDashboardContent() {
         fetch("/api/panelist/availability"),
       ]);
 
+      if (loopsRes.status === 403) {
+        const sessionRes = await fetch("/api/auth/session").catch(() => null);
+        const sessionData = sessionRes ? await sessionRes.json().catch(() => null) : null;
+        if (sessionData?.success && sessionData.authEnabled && sessionData.user?.role === "PANELIST") {
+          window.location.replace("/panelist");
+          return;
+        }
+      }
+
       const loopsData = await loopsRes.json();
       const panelistsData = await panelistsRes.json();
 
@@ -338,21 +347,21 @@ function RecruiterDashboardContent() {
         return (
           <span className={pillClass}>
             <Users className="h-3 w-3 text-slate-500 dark:text-slate-400" />
-            Panel Interview (Overlap)
+            Panel Interview
           </span>
         );
       case "SAME_DAY_SEQUENTIAL":
         return (
           <span className={pillClass}>
             <Clock className="h-3 w-3 text-slate-500 dark:text-slate-400" />
-            Same-Day Sequential
+            Back-to-Back Rounds
           </span>
         );
       case "GATE_KEPT_MULTI_STAGE":
         return (
           <span className={pillClass}>
             <Layers className="h-3 w-3 text-slate-500 dark:text-slate-400" />
-            Gate-Kept Multi-Stage
+            Multi-Stage (Pass to Unlock)
           </span>
         );
       default:
@@ -502,7 +511,7 @@ function RecruiterDashboardContent() {
       <div className="flex items-center justify-center min-h-[50vh]">
         <div className="flex items-center gap-3 text-slate-400">
           <div className="h-6 w-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-          <span>Scanning interview loops and running live pre-flight feasibility checks...</span>
+          <span>Checking interviewer calendars...</span>
         </div>
       </div>
     );
@@ -511,17 +520,12 @@ function RecruiterDashboardContent() {
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-slate-800">
-        <div className="min-w-0 max-w-xl">
-          <div className="flex items-center gap-3 mb-1">
-            <div className="p-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 shrink-0">
-              <Briefcase className="h-5 w-5" />
-            </div>
-            <h1 className="text-2xl font-bold text-white tracking-tight">Recruiter Operations Hub</h1>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-slate-800">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="p-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 shrink-0">
+            <Briefcase className="h-5 w-5" />
           </div>
-          <p className="text-sm text-slate-400">
-            Manage multi-format interview loops, monitor Outlook feasibility, and resolve schedule conflicts.
-          </p>
+          <h1 className="text-2xl font-bold text-white tracking-tight truncate">Recruiter Operations Hub</h1>
         </div>
 
         <div className="flex items-center gap-2 shrink-0 sm:justify-end">
@@ -577,7 +581,7 @@ function RecruiterDashboardContent() {
         <MetricCard
           title="Action Required"
           value={metrics.actionRequired}
-          description="Collisions, SLA expiry, or gaps"
+          description="Schedule conflicts or overdue availability"
           icon={<AlertTriangle className="h-4 w-4" />}
           variant="warning"
           isActive={statusFilter === "ACTION_REQUIRED"}
@@ -783,7 +787,7 @@ function RecruiterDashboardContent() {
                               {getStageStatusBadge(stage.status)}
                             </div>
                             <span className="text-xs text-slate-400">
-                              Duration: {stage.durationMins}m | Strict Order: {stage.isStrictOrder ? "Enforced" : "Relaxed"}
+                              Duration: {stage.durationMins}m | Order: {stage.isStrictOrder ? "Sequential" : "Any order"}
                             </span>
                           </div>
                         </div>
@@ -832,7 +836,7 @@ function RecruiterDashboardContent() {
                             }`}
                           >
                             <Shuffle className="h-3.5 w-3.5" />
-                            <span>Collision & Override Actions</span>
+                            <span>Manage Stage</span>
                           </button>
                         </div>
                       </div>
@@ -871,14 +875,14 @@ function RecruiterDashboardContent() {
                         {feasibility && (
                           <div className="space-y-1.5">
                             <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-                              Live Pre-Flight Outlook Feasibility
+                              Calendar Availability Check
                             </span>
                             <div className="flex items-center gap-3 text-xs flex-wrap">
                               <span className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-slate-300">
-                                Marked Windows: <strong className="text-white">{feasibility.panelistsMarkedSlotCount}</strong>
+                                Submitted Slots: <strong className="text-white">{feasibility.panelistsMarkedSlotCount}</strong>
                               </span>
                               <span className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-slate-300">
-                                Raw Outlook Free: <strong className="text-white">{feasibility.rawOutlookFreeHours}h</strong>
+                                Free on Outlook: <strong className="text-white">{feasibility.rawOutlookFreeHours}h</strong>
                               </span>
                               <span className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-slate-300">
                                 Candidate Slots:{" "}
@@ -917,7 +921,7 @@ function RecruiterDashboardContent() {
                         <div className="p-3.5 rounded-xl bg-blue-950/30 border border-blue-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                           <div className="space-y-0.5">
                             <span className="font-semibold text-blue-400 block">
-                              Confirmed Booking (Attempt #{confirmedBooking.attemptNumber})
+                              Confirmed Booking{confirmedBooking.attemptNumber > 1 ? ` (Reschedule #${confirmedBooking.attemptNumber - 1})` : ""}
                             </span>
                             <span className="text-slate-600 dark:text-slate-300">
                               Time:{" "}
@@ -972,7 +976,7 @@ function RecruiterDashboardContent() {
             </div>
 
             <div className="text-xs text-slate-300">
-              Candidate: <strong>{outcomeModalStage.title}</strong>
+              Round: <strong>{outcomeModalStage.title}</strong>
             </div>
 
             <div className="space-y-3">
@@ -987,7 +991,7 @@ function RecruiterDashboardContent() {
                       : "bg-white border border-slate-200 text-slate-700 hover:border-slate-300 dark:bg-slate-950 dark:border-slate-800 dark:text-slate-400 dark:hover:border-slate-700"
                   }`}
                 >
-                  ✓ Pass (Advance / Unlock)
+                  ✓ Pass (Unlock Next Round)
                 </button>
 
                 <button
@@ -1011,7 +1015,10 @@ function RecruiterDashboardContent() {
                       : "bg-white border border-slate-200 text-slate-700 hover:border-slate-300 dark:bg-slate-950 dark:border-slate-800 dark:text-slate-400 dark:hover:border-slate-700"
                   }`}
                 >
-                  ⚠️ Candidate No-Show
+                  <span className="inline-flex items-center gap-1.5">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Candidate No-Show
+                  </span>
                 </button>
 
                 <button
@@ -1023,7 +1030,10 @@ function RecruiterDashboardContent() {
                       : "bg-white border border-slate-200 text-slate-700 hover:border-slate-300 dark:bg-slate-950 dark:border-slate-800 dark:text-slate-400 dark:hover:border-slate-700"
                   }`}
                 >
-                  🚨 Panelist No-Show
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Panelist No-Show
+                  </span>
                 </button>
               </div>
 
@@ -1068,7 +1078,7 @@ function RecruiterDashboardContent() {
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center gap-2">
                 <Shuffle className="h-5 w-5 text-amber-400" />
-                <h3 className="text-lg font-bold text-white">Timeline Collision & Override Actions</h3>
+                <h3 className="text-lg font-bold text-white">Resolve Schedule Issues</h3>
               </div>
               <button onClick={() => setCollisionModalStage(null)} aria-label="Close modal" className="text-slate-400 hover:text-white">✕</button>
             </div>
@@ -1080,9 +1090,9 @@ function RecruiterDashboardContent() {
             <div className="space-y-4 text-xs">
               {/* Action 1: Swap Panelist */}
               <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                <span className="font-bold text-white block">1. Hot-Swap Panelist</span>
+                <span className="font-bold text-white block">1. Swap Interviewer</span>
                 <p className="text-slate-400 text-[11px]">
-                  Replace an unavailable panelist with an alternate interviewer without cancelling the loop.
+                  Replace an unavailable interviewer with someone else without cancelling the loop.
                 </p>
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <div>
@@ -1125,15 +1135,15 @@ function RecruiterDashboardContent() {
                   onClick={() => executeCollisionAction("swap_panelist")}
                   className="mt-2 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold disabled:opacity-50"
                 >
-                  Execute Panelist Swap
+                  Swap Interviewer
                 </button>
               </div>
 
               {/* Action 2: Recruiter Override */}
               <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                <span className="font-bold text-white block">2. Recruiter Override: Use Raw Outlook Free/Busy</span>
+                <span className="font-bold text-white block">2. Use Full Outlook Calendar</span>
                 <p className="text-slate-400 text-[11px]">
-                  Skips manual slot selection and opens the panelist&apos;s full Outlook free calendar directly to candidate.
+                  Skips manual slot selection and shares the interviewer&apos;s free Outlook time directly with the candidate.
                 </p>
                 <button
                   type="button"
@@ -1141,15 +1151,15 @@ function RecruiterDashboardContent() {
                   onClick={() => executeCollisionAction("override_outlook")}
                   className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold disabled:opacity-50"
                 >
-                  {collisionModalStage.allowOutlookFallback ? "Disable Outlook Fallback" : "Enable Outlook Fallback Override"}
+                  {collisionModalStage.allowOutlookFallback ? "Stop Using Full Outlook Calendar" : "Use Full Outlook Calendar"}
                 </button>
               </div>
 
               {/* Action 3: Cascade Shift Subsequent Stages */}
               <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                <span className="font-bold text-white block">3. Cascade Shift Timeline</span>
+                <span className="font-bold text-white block">3. Push Later Rounds Forward</span>
                 <p className="text-slate-400 text-[11px]">
-                  Shift all subsequent stage windows forward by N days to resolve date overcrowding.
+                  Move all following rounds forward by a few days to free up crowded dates.
                 </p>
                 <div className="flex items-center gap-2 pt-1">
                   <input
@@ -1174,9 +1184,9 @@ function RecruiterDashboardContent() {
 
               {/* Action 4: Toggle Strict Stage Order */}
               <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                <span className="font-bold text-white block">4. Allow Out-of-Order Stage Execution</span>
+                <span className="font-bold text-white block">4. Allow Booking Out of Order</span>
                 <p className="text-slate-400 text-[11px]">
-                  Relax prerequisite sequencing so this stage can be scheduled without waiting for prior stages.
+                  Let this round be booked before earlier rounds finish.
                 </p>
                 <button
                   type="button"
@@ -1184,7 +1194,7 @@ function RecruiterDashboardContent() {
                   onClick={() => executeCollisionAction("toggle_strict_order")}
                   className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-bold disabled:opacity-50"
                 >
-                  {collisionModalStage.isStrictOrder ? "Relax Stage Strict Order" : "Enforce Strict Order"}
+                  {collisionModalStage.isStrictOrder ? "Allow Out of Order" : "Require Order"}
                 </button>
               </div>
             </div>

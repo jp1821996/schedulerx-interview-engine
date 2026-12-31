@@ -15,6 +15,8 @@ import {
   Lock,
   Plane,
   ChevronDown,
+  Check,
+  CalendarRange,
 } from "lucide-react";
 import { getErrorMessage } from "@/lib/types";
 
@@ -85,6 +87,7 @@ function PanelistPageContent() {
 
   const [panelists, setPanelists] = useState<PanelistUser[]>([]);
   const [selectedPanelistId, setSelectedPanelistId] = useState<string>("");
+  const [isLockedToSelf, setIsLockedToSelf] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [notification, setNotification] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -107,19 +110,27 @@ function PanelistPageContent() {
     treatTentativeAsBusy: false,
   });
 
-  // 1. Initial Load: Fetch all panelists
+  // 1. Initial Load: Fetch session & available panelists
   useEffect(() => {
     async function loadPanelists() {
       try {
         setLoading(true);
-        const res = await fetch("/api/panelist/availability");
+        const [sessionRes, res] = await Promise.all([
+          fetch("/api/auth/session").catch(() => null),
+          fetch("/api/panelist/availability"),
+        ]);
+        const sessionData = sessionRes ? await sessionRes.json().catch(() => null) : null;
+        const locked = Boolean(sessionData?.success && sessionData.authEnabled && sessionData.user?.role === "PANELIST");
+        setIsLockedToSelf(locked);
+
         const data = await res.json();
         if (data.success && data.panelists.length > 0) {
           setPanelists(data.panelists);
-          // Honor URL query param if present
-          const matched = queryPanelistId
-            ? data.panelists.find((p: PanelistUser) => p.id === queryPanelistId)
-            : null;
+          const matched = locked
+            ? data.panelists.find((p: PanelistUser) => p.id === sessionData.user.id)
+            : queryPanelistId
+              ? data.panelists.find((p: PanelistUser) => p.id === queryPanelistId)
+              : null;
           const initial: PanelistUser = matched || data.panelists[0];
           setSelectedPanelistId(initial.id);
           setPrefForm({
@@ -443,58 +454,66 @@ function PanelistPageContent() {
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
       {/* Top Banner & Switcher */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-6 border-b border-slate-800">
-        <div>
-          <div className="flex items-center gap-3 mb-1">
-            <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-              <Users className="h-5 w-5" />
-            </div>
-            <h1 className="text-2xl font-bold text-white tracking-tight">Panelist Availability</h1>
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-slate-800">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 shrink-0">
+            <Users className="h-5 w-5" />
           </div>
-          <p className="text-sm text-slate-400">
-            View live Microsoft Outlook calendar blocks, paint offer windows for assigned stages, and align with co-panelists.
-          </p>
+          <h1 className="text-2xl font-bold text-white tracking-tight truncate">Panelist Availability</h1>
         </div>
 
-        {/* Panelist Persona Switcher (For internal testing) */}
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-2 rounded-xl">
-            <span className="text-xs text-slate-400 font-medium">Active Interviewer:</span>
-            <div className="relative flex items-center">
-              <select
-                value={selectedPanelistId}
-                onChange={(e) => {
-                  const nextId = e.target.value;
-                  setSelectedPanelistId(nextId);
-                  setSelectedStageId("");
-                  const nextP = panelists.find((p) => p.id === nextId);
-                  if (nextP) {
-                    setPrefForm({
-                      customMaxInterviewsPerDay: nextP.customMaxInterviewsPerDay ?? 2,
-                      customMaxInterviewsPerWeek: nextP.customMaxInterviewsPerWeek ?? 8,
-                      customBufferMinutes: nextP.customBufferMinutes ?? 15,
-                      treatTentativeAsBusy: nextP.treatTentativeAsBusy ?? false,
-                    });
-                  }
-                }}
-                className="appearance-none bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-semibold rounded-lg pl-2.5 pr-8 py-1.5 focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/30 cursor-pointer"
-              >
-                {panelists.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.title || p.department || "Panelist"})
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="absolute right-2.5 h-3.5 w-3.5 text-slate-400 pointer-events-none" aria-hidden="true" />
+        {/* Panelist Identity / Switcher & Personal Preferences */}
+        <div className="flex items-center gap-2.5 shrink-0 flex-wrap sm:flex-nowrap sm:justify-end">
+          {isLockedToSelf ? (
+            activePanelist && (
+              <div className="h-9 inline-flex items-center gap-2 px-3 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                <span className="text-slate-500 dark:text-slate-400 font-medium">Signed in as:</span>
+                <span>{activePanelist.name}</span>
+              </div>
+            )
+          ) : (
+            <div className="flex items-center gap-2">
+              <label htmlFor="active-interviewer-select" className="text-xs text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap">
+                Interviewer:
+              </label>
+              <div className="relative flex items-center">
+                <select
+                  id="active-interviewer-select"
+                  value={selectedPanelistId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setSelectedPanelistId(nextId);
+                    setSelectedStageId("");
+                    const nextP = panelists.find((p) => p.id === nextId);
+                    if (nextP) {
+                      setPrefForm({
+                        customMaxInterviewsPerDay: nextP.customMaxInterviewsPerDay ?? 2,
+                        customMaxInterviewsPerWeek: nextP.customMaxInterviewsPerWeek ?? 8,
+                        customBufferMinutes: nextP.customBufferMinutes ?? 15,
+                        treatTentativeAsBusy: nextP.treatTentativeAsBusy ?? false,
+                      });
+                    }
+                  }}
+                  className="h-9 appearance-none bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-semibold rounded-xl pl-3 pr-8 focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/30 cursor-pointer"
+                >
+                  {panelists.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.title || p.department || "Panelist"})
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="absolute right-2.5 h-3.5 w-3.5 text-slate-400 pointer-events-none" aria-hidden="true" />
+              </div>
             </div>
-          </div>
+          )}
 
           <button
+            type="button"
             onClick={() => setShowPrefModal(true)}
-            className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition-colors"
+            className="h-9 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold border border-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            <Sliders className="h-3.5 w-3.5 text-blue-400" />
-            <span>Tier 2 Preferences</span>
+            <Sliders className="h-3.5 w-3.5 text-blue-400 shrink-0" aria-hidden="true" />
+            <span>My Preferences</span>
           </button>
         </div>
       </div>
@@ -616,85 +635,101 @@ function PanelistPageContent() {
       </div>
 
       {/* Main Interactive Availability Workspace */}
-      {activeStage ? (
-        <div className="space-y-6">
-          {/* Loop Context & Overlap Guide Banner */}
-          <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 border-t-white/10 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                  Target Window: {new Date(activeStage.loop.dateRangeStart).toLocaleDateString("en-US", { month: "short", day: "numeric" })} - {new Date(activeStage.loop.dateRangeEnd).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+      {activeStage ? (() => {
+        const hasCoPanelists = activeStage.panelists.length > 1;
+        const displayTz = activeStage.loop.targetTimezone || "Asia/Kolkata";
+        const formatWindowDate = (iso: string) =>
+          new Date(iso).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            timeZone: displayTz,
+          });
+
+        return (
+        <div className="space-y-4">
+          {/* Loop Context & Action Banner */}
+          <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm dark:bg-slate-900 dark:border-slate-800 dark:border-t-white/10 dark:shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">
+                  Target Window: {formatWindowDate(activeStage.loop.dateRangeStart)} – {formatWindowDate(activeStage.loop.dateRangeEnd)}
                 </span>
-                <span className="text-xs text-slate-400">Timezone: {activeStage.loop.targetTimezone || "Asia/Kolkata"}</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">Timezone: {displayTz}</span>
               </div>
-              <h2 className="text-lg font-bold text-white">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                 Select Available Slots: {activeStage.title}
               </h2>
-              <p className="text-xs text-slate-400">
-                Click any free block to offer it to {activeStage.loop.candidateName}. Blocks marked by co-panelists are highlighted in green for seamless coordination.
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Click any free block to offer it to {activeStage.loop.candidateName}.
+                {hasCoPanelists ? " Co-panelist slots are highlighted in green." : ""}
               </p>
             </div>
 
-            {/* Quick Action Toolbar */}
-            <div className="flex items-center gap-2.5 flex-wrap">
+            {/* Quick Action Toolbar: Subtle -> Secondary -> Primary */}
+            <div className="flex items-center gap-2 shrink-0 flex-wrap lg:flex-nowrap lg:justify-end">
               <button
-                onClick={handleApplyTemplate}
-                disabled={submitting}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/30 transition-all disabled:opacity-50"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Apply My Weekly Template</span>
-              </button>
-
-              <button
+                type="button"
                 onClick={() => setCuratedSlots([])}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition-colors"
+                className="h-9 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 text-xs font-medium border border-slate-200 dark:bg-slate-950/60 dark:hover:bg-slate-800 dark:text-slate-300 dark:hover:text-white dark:border-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Clear</span>
               </button>
 
               <button
+                type="button"
+                onClick={handleApplyTemplate}
+                disabled={submitting}
+                className="h-9 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 text-xs font-semibold border border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-600 transition-colors disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              >
+                <CalendarRange className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
+                <span>Apply Weekly Template</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={handleSaveAvailability}
                 disabled={submitting}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-600/30 transition-all disabled:opacity-50"
+                className="h-9 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
               >
-                <Save className="h-3.5 w-3.5" />
+                <Save className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{submitting ? "Saving..." : `Submit Slots (${curatedSlots.length})`}</span>
               </button>
             </div>
           </div>
 
           {/* Legend / Visual Guide */}
-          <div className="flex items-center gap-4 flex-wrap p-3 rounded-xl bg-slate-100/90 border border-slate-200 text-xs dark:bg-slate-900/60 dark:border-slate-800/80">
-            <span className="font-bold text-slate-800 dark:text-slate-300">Legend:</span>
+          <div className="flex items-center gap-4 flex-wrap px-4 py-2.5 rounded-xl bg-white border border-slate-200 shadow-xs text-xs dark:bg-slate-900/60 dark:border-slate-800/80 dark:shadow-none">
+            <span className="font-semibold text-slate-800 dark:text-slate-300">Legend:</span>
             <div className="flex items-center gap-1.5">
-              <span className="w-4 h-4 rounded bg-blue-600 border border-blue-400 flex items-center justify-center text-[10px] text-white">
-                <Sparkles className="h-2.5 w-2.5" />
+              <span className="w-4 h-4 rounded bg-blue-600 border border-blue-700 dark:border-blue-400 flex items-center justify-center text-white">
+                <Check className="h-2.5 w-2.5" aria-hidden="true" />
               </span>
               <span className="text-slate-700 dark:text-slate-200 font-medium">Your Offered Slot</span>
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-4 h-4 rounded bg-emerald-100 border border-emerald-400 flex items-center justify-center text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-500/80 dark:text-emerald-300">
-                <CheckCircle2 className="h-2.5 w-2.5" />
-              </span>
-              <span className="text-emerald-800 dark:text-emerald-300 font-bold">Co-Panelist Overlap</span>
-            </div>
+            {hasCoPanelists && (
+              <div className="flex items-center gap-1.5">
+                <span className="w-4 h-4 rounded bg-emerald-100 border border-emerald-400 flex items-center justify-center text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-500/80 dark:text-emerald-300">
+                  <CheckCircle2 className="h-2.5 w-2.5" aria-hidden="true" />
+                </span>
+                <span className="text-emerald-800 dark:text-emerald-300 font-medium">Co-Panelist Overlap</span>
+              </div>
+            )}
             <div className="flex items-center gap-1.5">
               <span className="w-4 h-4 rounded pattern-busy bg-rose-50 border border-rose-300 flex items-center justify-center text-rose-700 dark:border-rose-500/40 dark:text-rose-400">
-                <Lock className="h-2.5 w-2.5" />
+                <Lock className="h-2.5 w-2.5" aria-hidden="true" />
               </span>
-              <span className="text-slate-700 dark:text-slate-300">Outlook Busy / Standup</span>
+              <span className="text-slate-700 dark:text-slate-300">Outlook Busy</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-4 h-4 rounded pattern-oof bg-purple-50 border border-purple-300 flex items-center justify-center text-purple-700 dark:border-purple-500/40 dark:text-purple-400">
-                <Plane className="h-2.5 w-2.5" />
+                <Plane className="h-2.5 w-2.5" aria-hidden="true" />
               </span>
               <span className="text-slate-700 dark:text-slate-300">Outlook Out of Office</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-4 h-4 rounded pattern-tentative bg-amber-50 border border-amber-300 flex items-center justify-center text-amber-700 dark:border-amber-500/40 dark:text-amber-400">
-                <Clock className="h-2.5 w-2.5" />
+                <Clock className="h-2.5 w-2.5" aria-hidden="true" />
               </span>
               <span className="text-slate-700 dark:text-slate-300">Outlook Tentative</span>
             </div>
@@ -725,7 +760,7 @@ function PanelistPageContent() {
                       btnClass = "bg-blue-600 border-2 border-blue-900 text-white shadow-md shadow-blue-600/30 ring-2 ring-blue-800/40 dark:border-blue-400 dark:ring-1 dark:ring-blue-400/40";
                       badgeText = "Offered by You";
                       badgeClass = "text-blue-100 font-semibold";
-                      statusIcon = <Sparkles className="h-3.5 w-3.5 text-blue-100" />;
+                      statusIcon = <Check className="h-3.5 w-3.5 text-blue-100" aria-hidden="true" />;
                     } else if (status === "CO_PANELIST_OVERLAP") {
                       btnClass = "bg-emerald-50 border-2 border-emerald-700 hover:bg-emerald-100/70 text-emerald-950 ring-2 ring-emerald-700/25 dark:bg-emerald-950/40 dark:border-emerald-500/60 dark:hover:bg-emerald-900/50 dark:text-emerald-200 dark:ring-0";
                       badgeText = "Co-Panelist Ready!";
@@ -767,7 +802,8 @@ function PanelistPageContent() {
             ))}
           </div>
         </div>
-      ) : outlookSchedule.length > 0 ? (
+        );
+      })() : outlookSchedule.length > 0 ? (
         /* Baseline Calendar Preview for newly onboarded panelist with 0 stages */
         <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
           <div className="flex items-center justify-between">
@@ -822,7 +858,7 @@ function PanelistPageContent() {
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center gap-2">
                 <Sliders className="h-5 w-5 text-blue-400" />
-                <h3 className="text-lg font-bold text-white">Tier 2: Personal Preferences</h3>
+                <h3 className="text-lg font-bold text-white">My Scheduling Preferences</h3>
               </div>
               <button
                 onClick={() => setShowPrefModal(false)}
@@ -833,7 +869,7 @@ function PanelistPageContent() {
             </div>
 
             <p className="text-xs text-slate-400 leading-relaxed">
-              These personal limits override Tier 1 SystemConfig for <strong>{activePanelist?.name}</strong>.
+              These limits apply only to <strong>{activePanelist?.name}</strong> and replace company defaults.
             </p>
 
             <form onSubmit={handleSavePreferences} className="space-y-4">
@@ -873,7 +909,7 @@ function PanelistPageContent() {
 
               <div>
                 <label htmlFor="prefCustomBuffer" className="block text-xs font-medium text-slate-300 mb-1">
-                  Personal Buffer / Cooldown Minutes
+                  Break Between Interviews (Minutes)
                 </label>
                 <input
                   id="prefCustomBuffer"
@@ -921,7 +957,7 @@ function PanelistPageContent() {
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-lg shadow-blue-600/30 transition-all"
                 >
-                  Save Tier 2 Overrides
+                  Save Preferences
                 </button>
               </div>
             </form>

@@ -81,17 +81,12 @@ export default function SettingsPage() {
   return (
     <div className="space-y-8 max-w-5xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-slate-800">
-        <div>
-          <div className="flex items-center gap-3 mb-1">
-            <div className="p-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400">
-              <Sliders className="h-5 w-5" />
-            </div>
-            <h1 className="text-2xl font-bold text-white tracking-tight">Admin & Scheduling Parameters</h1>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-slate-800">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="p-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 shrink-0">
+            <Sliders className="h-5 w-5" />
           </div>
-          <p className="text-sm text-slate-400">
-            Configure Tier 1 global defaults. All parameters cascade dynamically across stages and panelists.
-          </p>
+          <h1 className="text-2xl font-bold text-white tracking-tight truncate">Scheduling Settings</h1>
         </div>
 
         {message && (
@@ -123,24 +118,24 @@ export default function SettingsPage() {
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
-              <span className="font-bold text-amber-400 uppercase tracking-wider block mb-0.5 text-[10px]">Tier 3 (Highest)</span>
-              <span className="text-white font-semibold">Stage & Loop Overrides</span>
+              <span className="font-bold text-amber-400 uppercase tracking-wider block mb-0.5 text-[10px]">Highest: Per-Round</span>
+              <span className="text-white font-semibold">Round Overrides</span>
               <p className="text-slate-400 text-[11px] mt-1">
-                Custom round buffers, sequential gaps, and recruiter Outlook fallback overrides.
+                Custom round breaks, back-to-back gaps, and full Outlook calendar overrides.
               </p>
             </div>
             <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
-              <span className="font-bold text-blue-400 uppercase tracking-wider block mb-0.5 text-[10px]">Tier 2 (Mid)</span>
-              <span className="text-white font-semibold">Panelist Preferences</span>
+              <span className="font-bold text-blue-400 uppercase tracking-wider block mb-0.5 text-[10px]">Middle: Per-Interviewer</span>
+              <span className="text-white font-semibold">Personal Preferences</span>
               <p className="text-slate-400 text-[11px] mt-1">
                 Personal daily limits, weekly availability templates, and tentative calendar rules.
               </p>
             </div>
             <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
-              <span className="font-bold text-emerald-400 uppercase tracking-wider block mb-0.5 text-[10px]">Tier 1 (Base)</span>
-              <span className="text-white font-semibold">Global System Config</span>
+              <span className="font-bold text-emerald-400 uppercase tracking-wider block mb-0.5 text-[10px]">Base: Company Default</span>
+              <span className="text-white font-semibold">Company Defaults</span>
               <p className="text-slate-400 text-[11px] mt-1">
-                Enterprise defaults below used whenever Tier 3 or Tier 2 are unspecified.
+                Default rules below used when no personal or round setting is specified.
               </p>
             </div>
           </div>
@@ -152,7 +147,7 @@ export default function SettingsPage() {
         <div className="p-6 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl space-y-5">
           <div className="flex items-center gap-2 text-white font-semibold text-base border-b border-slate-800 pb-3">
             <Clock className="h-4 w-4 text-blue-400" />
-            <span>Interview Duration, Buffers & Fatigue Guards</span>
+            <span>Duration, Breaks & Interview Limits</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -187,7 +182,7 @@ export default function SettingsPage() {
                 onChange={(e) => handleChange("defaultBufferMinutes", Number(e.target.value))}
                 className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
               />
-              <span className="text-[11px] text-slate-400 mt-1 block">Cooldown padding before/after</span>
+              <span className="text-[11px] text-slate-400 mt-1 block">Break time before & after each interview</span>
             </div>
 
             <div>
@@ -203,7 +198,7 @@ export default function SettingsPage() {
                 onChange={(e) => handleChange("defaultMaxInterviewsPerDay", Number(e.target.value))}
                 className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
               />
-              <span className="text-[11px] text-slate-400 mt-1 block">Daily panelist fatigue cap</span>
+              <span className="text-[11px] text-slate-400 mt-1 block">Daily limit per interviewer</span>
             </div>
 
             <div>
@@ -219,7 +214,7 @@ export default function SettingsPage() {
                 onChange={(e) => handleChange("defaultMaxInterviewsPerWeek", Number(e.target.value))}
                 className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
               />
-              <span className="text-[11px] text-slate-400 mt-1 block">Weekly fatigue cap</span>
+              <span className="text-[11px] text-slate-400 mt-1 block">Weekly limit per interviewer</span>
             </div>
           </div>
         </div>
@@ -228,7 +223,7 @@ export default function SettingsPage() {
         <div className="p-6 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl space-y-5">
           <div className="flex items-center gap-2 text-white font-semibold text-base border-b border-slate-800 pb-3">
             <ShieldAlert className="h-4 w-4 text-amber-400" />
-            <span>Lead Times, SLAs & Reschedule Abuse Guards</span>
+            <span>Booking Deadlines & Reschedule Rules</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -250,7 +245,7 @@ export default function SettingsPage() {
 
             <div>
               <label htmlFor="candidateRescheduleCutoffHours" className="block text-xs font-medium text-slate-300 mb-1.5">
-                Reschedule Cutoff (Hours)
+                Reschedule Deadline (Hours)
               </label>
               <input
                 id="candidateRescheduleCutoffHours"
@@ -261,12 +256,12 @@ export default function SettingsPage() {
                 onChange={(e) => handleChange("candidateRescheduleCutoffHours", Number(e.target.value))}
                 className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
               />
-              <span className="text-[11px] text-slate-400 mt-1 block">Self-reschedule locks within window</span>
+              <span className="text-[11px] text-slate-400 mt-1 block">Candidates can&apos;t reschedule after this</span>
             </div>
 
             <div>
               <label htmlFor="maxCandidateSelfReschedules" className="block text-xs font-medium text-slate-300 mb-1.5">
-                Max Self Reschedules
+                Max Candidate Reschedules
               </label>
               <input
                 id="maxCandidateSelfReschedules"
@@ -277,12 +272,12 @@ export default function SettingsPage() {
                 onChange={(e) => handleChange("maxCandidateSelfReschedules", Number(e.target.value))}
                 className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
               />
-              <span className="text-[11px] text-slate-400 mt-1 block">Attempts before recruiter locks</span>
+              <span className="text-[11px] text-slate-400 mt-1 block">Changes allowed before recruiter help is needed</span>
             </div>
 
             <div>
               <label htmlFor="panelistSlotResponseSlaHours" className="block text-xs font-medium text-slate-300 mb-1.5">
-                Panelist Slot SLA (Hours)
+                Availability Response Deadline (Hours)
               </label>
               <input
                 id="panelistSlotResponseSlaHours"
@@ -347,9 +342,9 @@ export default function SettingsPage() {
                 className="mt-1 h-4 w-4 rounded border-slate-700 bg-slate-900 text-blue-600 focus:ring-blue-500"
               />
               <div>
-                <span className="text-sm font-medium text-slate-200 block">Auto-Fallback to Raw Outlook on SLA Expiry</span>
+                <span className="text-sm font-medium text-slate-200 block">Auto-Use Outlook Calendar After Deadline</span>
                 <span className="text-xs text-slate-400">
-                  If panelist misses slot submission SLA, automatically open their raw Outlook free time to candidate.
+                  If an interviewer misses the deadline, automatically share their free Outlook time with the candidate.
                 </span>
               </div>
             </label>
@@ -363,9 +358,9 @@ export default function SettingsPage() {
                 className="mt-1 h-4 w-4 rounded border-slate-700 bg-slate-900 text-blue-600 focus:ring-blue-500"
               />
               <div>
-                <span className="text-sm font-medium text-slate-200 block">Enforce Strict Stage Order Lock</span>
+                <span className="text-sm font-medium text-slate-200 block">Require Rounds to Pass in Order</span>
                 <span className="text-xs text-slate-400">
-                  Stage N+1 stays locked until Stage N is marked passed. Stage N cannot be scheduled after Stage N+1.
+                  Each round stays locked until the previous round is marked Passed.
                 </span>
               </div>
             </label>
@@ -373,7 +368,7 @@ export default function SettingsPage() {
 
           <div className="pt-2">
             <label htmlFor="maxSequentialGapMinutes" className="block text-xs font-medium text-slate-300 mb-1.5">
-              Max Sequential Back-to-Back Gap (Minutes)
+              Max Break Between Back-to-Back Rounds (Minutes)
             </label>
             <div className="max-w-xs">
               <input
@@ -387,7 +382,7 @@ export default function SettingsPage() {
                 className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
               />
               <span className="text-[11px] text-slate-400 mt-1 block">
-                Allowable break between contiguous same-day rounds
+                Longest gap allowed between same-day rounds
               </span>
             </div>
           </div>

@@ -14,16 +14,19 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const panelistId = searchParams.get("panelistId");
 
-    // If no panelistId, list all active panelists (including recruiters/admins opted into interviewing)
+    // If no panelistId, list active panelists (scoped to self for signed-in panelists)
     if (!panelistId) {
       const panelists = await prisma.user.findMany({
-        where: {
-          OR: [
-            { role: "PANELIST" },
-            { weeklyTemplateJson: { not: null } },
-            { assignedStages: { some: {} } },
-          ],
-        },
+        where:
+          !auth.bypassed && auth.user.role === "PANELIST"
+            ? { id: auth.user.id }
+            : {
+                OR: [
+                  { role: "PANELIST" },
+                  { weeklyTemplateJson: { not: null } },
+                  { assignedStages: { some: {} } },
+                ],
+              },
         select: {
           id: true,
           name: true,
@@ -40,6 +43,13 @@ export async function GET(req: Request) {
         },
       });
       return NextResponse.json({ success: true, panelists });
+    }
+
+    if (!auth.bypassed && auth.user.role === "PANELIST" && auth.user.id !== panelistId) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: panelists can only view their own availability." },
+        { status: 403 }
+      );
     }
 
     const panelist = await prisma.user.findUnique({

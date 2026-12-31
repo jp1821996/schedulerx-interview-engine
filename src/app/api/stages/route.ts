@@ -147,7 +147,9 @@ export async function PATCH(req: Request) {
 
       return NextResponse.json({
         success: true,
-        message: `Outlook fallback set to ${!currentVal}`,
+        message: !currentVal
+          ? "Full Outlook calendar enabled."
+          : "Full Outlook calendar disabled.",
         stage: updated,
       });
     }

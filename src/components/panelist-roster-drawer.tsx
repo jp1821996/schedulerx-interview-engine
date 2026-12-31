@@ -100,7 +100,7 @@ export function PanelistRosterDrawer({
               </div>
               <div>
                 <h2 className="text-base font-bold text-white tracking-tight">
-                  Panelist Pool Roster ({panelists.length})
+                  Interviewers ({panelists.length})
                 </h2>
                 <p className="text-xs text-slate-400">Active interviewers available for loops</p>
               </div>

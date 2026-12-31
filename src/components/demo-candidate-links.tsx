@@ -7,8 +7,8 @@ import { ArrowRight, Clock } from "lucide-react";
 const SAMPLE_CANDIDATE_LINKS = [
   { name: "David Kim", type: "1-on-1 Architecture Screen", token: "token-david-arch-1on1" },
   { name: "Amina Al-Mansoor", type: "Multi-Panelist Overlap", token: "token-amina-panel-round" },
-  { name: "Lucas Silva", type: "Same-Day Back-to-Back Sequential", token: "token-lucas-round1-seq" },
-  { name: "Sophia Bennett", type: "Gate-Kept Multi-Stage (Stage 2 Unlocked)", token: "token-sophia-stage2-people" },
+  { name: "Lucas Silva", type: "Back-to-Back Rounds", token: "token-lucas-round1-seq" },
+  { name: "Sophia Bennett", type: "Multi-Stage (Round 2 Unlocked)", token: "token-sophia-stage2-people" },
 ];
 
 export function DemoCandidateLinks() {
@@ -40,10 +40,10 @@ export function DemoCandidateLinks() {
           <Clock className="h-5 w-5 text-emerald-400" />
           <span>Public Candidate Self-Serve Portals (Demo Links)</span>
         </div>
-        <span className="text-xs text-slate-400 hidden sm:inline">Calculated via Two-Layer Slot Math</span>
+        <span className="text-xs text-slate-400 hidden sm:inline">Synced with interviewer calendars</span>
       </div>
       <p className="text-xs text-slate-400">
-        Click any link to experience the candidate booking flow with dynamic timezone resolution and atomic 2-phase saga commitment:
+        Click any link to experience the candidate booking flow with automatic timezone detection and instant booking confirmation:
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">

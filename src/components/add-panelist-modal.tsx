@@ -219,7 +219,7 @@ export function AddPanelistModal({ isOpen, onClose, onSuccess }: AddPanelistModa
               <UserPlus className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white tracking-tight">Onboard Interview Panelist</h2>
+              <h2 className="text-base font-bold text-white tracking-tight">Add Interviewer</h2>
               <p className="text-xs text-slate-400">Add an interviewer to the platform scheduling pool</p>
             </div>
           </div>
@@ -243,7 +243,7 @@ export function AddPanelistModal({ isOpen, onClose, onSuccess }: AddPanelistModa
             }`}
           >
             <Search className="h-3.5 w-3.5" />
-            <span>Search Corporate Directory (Entra ID)</span>
+            <span>Search Company Directory</span>
           </button>
           <button
             type="button"
@@ -362,9 +362,9 @@ export function AddPanelistModal({ isOpen, onClose, onSuccess }: AddPanelistModa
 
                 {!hasSearched && searchQuery.trim().length < 2 && (
                   <div className="p-6 rounded-xl bg-slate-950/20 border border-slate-800/60 text-center space-y-1 text-slate-500 text-xs">
-                    <p>Type at least 2 characters to search Active Directory.</p>
+                    <p>Type at least 2 letters to search your company directory.</p>
                     <p className="text-[11px] text-slate-600">
-                      Or click &ldquo;Manual Entry&rdquo; above to onboard an external interviewer.
+                      Or click &ldquo;Manual Entry&rdquo; above to add an external interviewer.
                     </p>
                   </div>
                 )}

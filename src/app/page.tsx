@@ -16,7 +16,7 @@ export default function HomePage() {
       icon: Briefcase,
       color: "from-blue-600 to-indigo-600",
       description:
-        "Loop management across 4 formats: 1-on-1, Panel overlap, Same-Day Sequential, and Gate-Kept Multi-Stage with live Pre-Flight Outlook Feasibility badges.",
+        "Loop management across 4 formats: 1-on-1, Panel, Back-to-Back Rounds, and Multi-Stage (Pass to Unlock) with live calendar conflict checks.",
     },
     {
       title: "Panelist Availability",
@@ -27,12 +27,12 @@ export default function HomePage() {
         "Interactive weekly calendar overlaying live Outlook busy blocks, green co-panelist overlap guides, and 1-click weekly template application.",
     },
     {
-      title: "Admin & 3-Tier Dynamic Settings",
+      title: "Scheduling Settings",
       href: "/settings",
       icon: Settings,
       color: "from-purple-600 to-pink-600",
       description:
-        "Full runtime configuration form for all scheduling thresholds with cascading resolution: Stage Override > Panelist Preference > Global SystemConfig.",
+        "Configure shared scheduling rules. Priority order: Round settings override personal settings, which override company defaults.",
     },
   ];
 
@@ -51,7 +51,7 @@ export default function HomePage() {
           </span>
         </h1>
         <p className="text-base text-slate-300 leading-relaxed">
-          Powered by Microsoft Graph API, 3-Tier Cascading Settings, and automated multi-stage loop resolution. Zero double-booking races, 100% deterministic mock availability.
+          Powered by Microsoft Outlook, shared scheduling rules, and multi-round coordination with real-time double-booking protection.
         </p>
 
         <div className="flex items-center justify-center gap-3 pt-2">

@@ -428,7 +428,7 @@ function BookingPageContent() {
               <strong className="text-white">{formatSlotDate(activeBooking.startTime)}</strong>
             </div>
             <div className="flex items-center justify-between text-slate-300">
-              <span className="text-slate-400">Time (Your Local Zone):</span>
+              <span className="text-slate-400">Time:</span>
               <strong className="text-white">
                 {formatSlotTime(activeBooking.startTime)} - {formatSlotTime(activeBooking.endTime)} ({targetTimezone})
               </strong>

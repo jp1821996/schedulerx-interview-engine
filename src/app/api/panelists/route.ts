@@ -271,13 +271,13 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       success: true,
-      message: `Panelist ${newPanelist.name} onboarded successfully!`,
+      message: `Added ${newPanelist.name} to interviewers.`,
       panelist: newPanelist,
     });
   } catch (error: unknown) {
     console.error("[POST /api/panelists] Error onboarding panelist:", error);
     return NextResponse.json(
-      { success: false, error: getErrorMessage(error, "Failed to onboard panelist.") },
+      { success: false, error: getErrorMessage(error, "Failed to add interviewer.") },
       { status: 500 }
     );
   }
