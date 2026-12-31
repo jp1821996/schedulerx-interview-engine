@@ -100,8 +100,14 @@ Booking orchestration (`src/lib/saga-booking.ts`) prevents double-booking collis
 - **Roster Drawer & Cascade Protection** — Blocks accidental deletion of panelists assigned to active interview stages.
 
 ### 5. Pre-Flight Feasibility & Collision Recovery
-- Flags **zero-overlap** panel warnings, **timeline collisions**, and **SLA expirations** before candidate links are shared.
-- Supports **panelist hot-swaps**, **raw Outlook free/busy overrides**, **cascade timeline shifts**, and **post-booking Graph webhook handling** (`src/app/api/webhooks/microsoft-graph/route.ts`).
+- Flags **zero-overlap** panel warnings, **timeline collisions**, and **overdue response deadlines** before candidate links are shared.
+- Supports **panelist swaps**, **full Outlook free/busy overrides**, **timeline shifts**, and **post-booking Graph webhook handling** (`src/app/api/webhooks/microsoft-graph/route.ts`).
+
+### 6. Dual-Mode Notifications & Automated Deadline Follow-Ups
+- **In-App Bell Inbox** (`src/components/notification-bell.tsx`) — Live unread count, deep links directly to the relevant panelist round, and mark-read tracking backed by the `Notification` table.
+- **Instant Triggers & Manual `Remind`** — Notifies interviewers automatically on loop creation, stage unlock (`PASS`), and interviewer swaps, plus a cooldown-protected **`Remind`** button on pending unlocked chips in `/recruiter`.
+- **Optional Live Email Delivery** (`src/lib/notifications.ts`) — Sends HTML-escaped emails via Microsoft Graph `Mail.Send` when live mode and `GRAPH_SENDER_EMAIL` are configured (gracefully falling back to in-app).
+- **Daily Overdue Check Cron** (`/api/cron/sla-check`, scheduled in `vercel.json`) — Sends one-time overdue nudges/escalations (`overdueHandledAt`) and automatically enables full Outlook free time when `autoFallbackToOutlookOnSlaExpiry` is turned on.
 
 ---
 
@@ -236,7 +242,8 @@ See [`.env.example`](.env.example) for the complete template:
 | `AZURE_CLIENT_ID` | `""` | Azure Entra ID app client ID (live Graph mode / SSO) |
 | `AZURE_CLIENT_SECRET` | `""` | Azure Entra ID app client secret (live Graph mode / SSO) |
 | `GRAPH_WEBHOOK_SECRET` | `change-me-in-production` | Timing-safe `clientState` secret for Graph webhooks (≥ 16 chars live) |
-| `CRON_SECRET` | `""` | Bearer secret protecting `/api/cron/graph-subscriptions` |
+| `GRAPH_SENDER_EMAIL` | `""` | Optional sender mailbox for real Graph `Mail.Send` emails in live mode |
+| `CRON_SECRET` | `""` | Bearer secret protecting `/api/cron/graph-subscriptions` and `/api/cron/sla-check` |
 | `ALLOW_DEMO_RESET` | `false` | Explicitly re-enables `/api/candidate/reset` if desired outside mock mode |
 | `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` | Base URL (`https://...` in live mode for OAuth & webhooks) |
 
@@ -304,7 +311,7 @@ curl -X POST https://scheduler.yourcompany.com/api/cron/graph-subscriptions \
   -d '{"ensureUserEmails":["recruiter@yourcompany.com"]}'
 ```
 
-*(On Vercel, add a daily entry in `vercel.json` targeting `/api/cron/graph-subscriptions`.)* Incoming notifications to `/api/webhooks/microsoft-graph` validate `clientState` against `GRAPH_WEBHOOK_SECRET` using constant-time comparison (`crypto.timingSafeEqual`).
+*(On Vercel, `vercel.json` already runs `/api/cron/sla-check` daily once `CRON_SECRET` is configured; add a daily entry for `/api/cron/graph-subscriptions` as well when enabling live Outlook webhooks.)* Incoming notifications to `/api/webhooks/microsoft-graph` validate `clientState` against `GRAPH_WEBHOOK_SECRET` using constant-time comparison (`crypto.timingSafeEqual`).
 
 ---
 
@@ -312,8 +319,10 @@ curl -X POST https://scheduler.yourcompany.com/api/cron/graph-subscriptions \
 
 ```text
 ├── .github/workflows/ci.yml      # GitHub Actions: typecheck, lint, build
+├── vercel.json                   # Daily Vercel cron for /api/cron/sla-check
 ├── prisma/
-│   ├── schema.prisma             # 7 relational models (3-tier config, loops, stages, bookings)
+│   ├── schema.prisma             # 8 relational models (SQLite local default)
+│   ├── schema.postgresql.prisma  # Same 8 models for Vercel + Supabase PostgreSQL
 │   └── seed.ts                   # Deterministic sample dataset across all 4 loop formats
 ├── scripts/
 │   ├── verify-milestone-2.ts     # Core engine & saga verification suite
@@ -321,13 +330,13 @@ curl -X POST https://scheduler.yourcompany.com/api/cron/graph-subscriptions \
 │   └── verify-http-routes.ts
 └── src/
     ├── app/
-    │   ├── api/                  # 16 REST route handlers (incl. auth & Graph cron)
+    │   ├── api/                  # 19 REST route handlers (incl. auth, notifications & crons)
     │   ├── book/[bookingToken]/  # Candidate self-serve booking portal
     │   ├── panelist/             # Panelist availability portal
     │   ├── recruiter/            # Recruiter operations hub
     │   └── settings/             # Scheduling settings (company defaults)
-    ├── components/               # Reusable UI primitives, modal & roster drawer
-    └── lib/                      # Config resolver, scheduler, saga engine, Graph adapter
+    ├── components/               # Reusable UI primitives, Bell inbox, modal & roster drawer
+    └── lib/                      # Config resolver, scheduler, saga engine, notifications, Graph adapter
 ```
 
 ---
