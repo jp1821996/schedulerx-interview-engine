@@ -33,7 +33,7 @@
   --card-elevated: #f1f5f9;
   --card-border: #e2e8f0;
   --muted: #f1f5f9;
-  --muted-foreground: #64748b;
+  --muted-foreground: #475569;
   --accent-primary: #2563eb;
   --accent-secondary: #059669;
 
@@ -57,46 +57,43 @@ body {
   width: 8px;
   height: 8px;
 }
+
 ::-webkit-scrollbar-track {
   background: #0d1526;
 }
+
 ::-webkit-scrollbar-thumb {
   background: #334155;
   border-radius: 4px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: #475569;
 }
 
 /* Colorblind-accessible calendar pattern utilities */
 .pattern-busy {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    var(--pattern-busy-1),
-    var(--pattern-busy-1) 6px,
-    var(--pattern-busy-2) 6px,
-    var(--pattern-busy-2) 12px
-  );
+  background-image: repeating-linear-gradient(-45deg,
+      var(--pattern-busy-1),
+      var(--pattern-busy-1) 6px,
+      var(--pattern-busy-2) 6px,
+      var(--pattern-busy-2) 12px);
 }
 
 .pattern-oof {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    var(--pattern-oof-1),
-    var(--pattern-oof-1) 6px,
-    var(--pattern-oof-2) 6px,
-    var(--pattern-oof-2) 12px
-  );
+  background-image: repeating-linear-gradient(-45deg,
+      var(--pattern-oof-1),
+      var(--pattern-oof-1) 6px,
+      var(--pattern-oof-2) 6px,
+      var(--pattern-oof-2) 12px);
 }
 
 .pattern-tentative {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    var(--pattern-tentative-1),
-    var(--pattern-tentative-1) 6px,
-    var(--pattern-tentative-2) 6px,
-    var(--pattern-tentative-2) 12px
-  );
+  background-image: repeating-linear-gradient(-45deg,
+      var(--pattern-tentative-1),
+      var(--pattern-tentative-1) 6px,
+      var(--pattern-tentative-2) 6px,
+      var(--pattern-tentative-2) 12px);
 }
 
 /* ==========================================================================
@@ -192,7 +189,7 @@ body {
 }
 
 [data-theme="light"] .text-slate-500 {
-  color: #64748b !important;
+  color: #475569 !important;
 }
 
 /* 5. Colored Text Optimization (Deep Tones for High Contrast on White) */
@@ -478,9 +475,11 @@ body {
 [data-theme="light"] ::-webkit-scrollbar-track {
   background: #f1f5f9;
 }
+
 [data-theme="light"] ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
 }
+
 [data-theme="light"] ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }

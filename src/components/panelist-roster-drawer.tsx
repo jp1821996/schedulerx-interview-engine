@@ -114,7 +114,7 @@ export function PanelistRosterDrawer({
           </div>
 
           {/* Action Bar & Search */}
-          <div className="p-4 border-b border-slate-800 bg-slate-950/40 space-y-3">
+          <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-950/40 space-y-3">
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
@@ -156,7 +156,7 @@ export function PanelistRosterDrawer({
               return (
                 <div
                   key={panelist.id}
-                  className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80 hover:border-slate-700 space-y-3 transition-colors"
+                  className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 space-y-3 transition-colors"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">

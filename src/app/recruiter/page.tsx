@@ -408,7 +408,7 @@ function RecruiterDashboardContent() {
       case "NO_SHOW_PANELIST":
         return <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-red-600/30 text-red-300 border border-red-500">PANELIST NO-SHOW</span>;
       case "RESCHEDULE_REQUIRED":
-        return <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-purple-500/20 text-purple-400 border border-purple-500/30 animate-pulse">RESCHEDULE NEEDED</span>;
+        return <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30 animate-pulse">RESCHEDULE NEEDED</span>;
       default:
         return <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-300">{status}</span>;
     }

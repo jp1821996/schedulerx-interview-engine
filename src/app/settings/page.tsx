@@ -122,21 +122,21 @@ export default function SettingsPage() {
             Every interview threshold resolves dynamically using this strict priority hierarchy:
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="p-3 rounded-lg bg-slate-950/70 border border-slate-800">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
               <span className="font-bold text-amber-400 uppercase tracking-wider block mb-0.5 text-[10px]">Tier 3 (Highest)</span>
               <span className="text-white font-semibold">Stage & Loop Overrides</span>
               <p className="text-slate-400 text-[11px] mt-1">
                 Custom round buffers, sequential gaps, and recruiter Outlook fallback overrides.
               </p>
             </div>
-            <div className="p-3 rounded-lg bg-slate-950/70 border border-slate-800">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
               <span className="font-bold text-blue-400 uppercase tracking-wider block mb-0.5 text-[10px]">Tier 2 (Mid)</span>
               <span className="text-white font-semibold">Panelist Preferences</span>
               <p className="text-slate-400 text-[11px] mt-1">
                 Personal daily limits, weekly availability templates, and tentative calendar rules.
               </p>
             </div>
-            <div className="p-3 rounded-lg bg-slate-950/70 border border-slate-800">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
               <span className="font-bold text-emerald-400 uppercase tracking-wider block mb-0.5 text-[10px]">Tier 1 (Base)</span>
               <span className="text-white font-semibold">Global System Config</span>
               <p className="text-slate-400 text-[11px] mt-1">

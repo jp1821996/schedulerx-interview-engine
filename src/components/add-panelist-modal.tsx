@@ -232,7 +232,7 @@ export function AddPanelistModal({ isOpen, onClose, onSuccess }: AddPanelistModa
         </div>
 
         {/* Mode Tabs */}
-        <div className="flex border-b border-slate-800 bg-slate-950/40 px-6 pt-2">
+        <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-950/40 px-6 pt-2">
           <button
             type="button"
             onClick={() => setActiveTab("directory")}
