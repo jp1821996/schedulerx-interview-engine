@@ -650,27 +650,32 @@ function PanelistPageContent() {
           {/* Loop Context & Action Banner */}
           <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm dark:bg-slate-900 dark:border-slate-800 dark:border-t-white/10 dark:shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">
-                  Target Window: {formatWindowDate(activeStage.loop.dateRangeStart)} – {formatWindowDate(activeStage.loop.dateRangeEnd)}
+              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium flex-wrap">
+                <span>
+                  {formatWindowDate(activeStage.loop.dateRangeStart)} – {formatWindowDate(activeStage.loop.dateRangeEnd)}
                 </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">Timezone: {displayTz}</span>
+                <span aria-hidden="true">•</span>
+                <span>{displayTz}</span>
               </div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-                Select Available Slots: {activeStage.title}
+                {activeStage.title}
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-400">
-                Click any free block to offer it to {activeStage.loop.candidateName}.
-                {hasCoPanelists ? " Co-panelist slots are highlighted in green." : ""}
+                Click any free block to offer it to{" "}
+                <span className="font-medium text-slate-800 dark:text-slate-200">
+                  {activeStage.loop.candidateName}
+                </span>
+                .{hasCoPanelists ? " Co-panelist slots are highlighted in green." : ""}
               </p>
             </div>
 
-            {/* Quick Action Toolbar: Subtle -> Secondary -> Primary */}
+            {/* Quick Action Toolbar: Ghost -> Secondary -> Primary */}
             <div className="flex items-center gap-2 shrink-0 flex-wrap lg:flex-nowrap lg:justify-end">
               <button
                 type="button"
                 onClick={() => setCuratedSlots([])}
-                className="h-9 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 text-xs font-medium border border-slate-200 dark:bg-slate-950/60 dark:hover:bg-slate-800 dark:text-slate-300 dark:hover:text-white dark:border-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                disabled={curatedSlots.length === 0}
+                className="h-9 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 px-3 rounded-xl bg-transparent hover:bg-rose-50 text-slate-500 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:text-slate-400 dark:hover:text-rose-400 text-xs font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-slate-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
               >
                 <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Clear</span>
@@ -690,10 +695,20 @@ function PanelistPageContent() {
                 type="button"
                 onClick={handleSaveAvailability}
                 disabled={submitting}
-                className="h-9 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
+                className={`h-9 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 px-4 rounded-xl text-xs font-bold transition-colors disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950 ${
+                  curatedSlots.length > 0
+                    ? "bg-blue-600 hover:bg-blue-500 text-white shadow-sm"
+                    : "bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-600"
+                }`}
               >
                 <Save className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{submitting ? "Saving..." : `Submit Slots (${curatedSlots.length})`}</span>
+                <span>
+                  {submitting
+                    ? "Saving..."
+                    : curatedSlots.length > 0
+                      ? `Submit Slots (${curatedSlots.length})`
+                      : "Save (0)"}
+                </span>
               </button>
             </div>
           </div>

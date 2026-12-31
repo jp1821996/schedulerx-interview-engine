@@ -18,12 +18,12 @@
 | :---: | :---: |
 | ![SchedulerX Home](docs/screenshots/home.png) | ![Recruiter Operations Hub](docs/screenshots/recruiter.png) |
 
-| Panelist Availability & Curation | Candidate Self-Serve Booking |
+| Panelist Availability | Candidate Self-Serve Booking |
 | :---: | :---: |
 | ![Panelist Availability Portal](docs/screenshots/panelist.png) | ![Candidate Booking Portal](docs/screenshots/candidate-booking.png) |
 
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="Admin & 3-Tier Dynamic Settings" width="80%" />
+  <img src="docs/screenshots/settings.png" alt="Scheduling Settings" width="80%" />
 </p>
 
 ---
@@ -151,7 +151,7 @@ Open **http://localhost:3000**.
 | **Landing Page** | `/` | Overview & quick links to all portals |
 | **Recruiter Operations Hub** | `/recruiter` | Loop creation, feasibility scans, hot-swaps, panelist pool & onboarding |
 | **Panelist Availability** | `/panelist` | Outlook block overlay, co-panelist overlap guide, 1-click weekly template |
-| **Admin SLA Settings** | `/settings` | Tier 1 global scheduling defaults & policy toggles |
+| **Scheduling Settings** | `/settings` | Company-wide scheduling defaults & policy toggles |
 | **1-on-1 Architecture Screen** | `/book/token-david-arch-1on1` | Single panelist (Alex Chen) |
 | **Multi-Panelist Overlap** | `/book/token-amina-panel-round` | Mutual overlap across Elena Rostova & Marcus Vance |
 | **Same-Day Sequential** | `/book/token-lucas-round1-seq` | Back-to-back contiguous rounds |
@@ -238,9 +238,9 @@ NEXT_PUBLIC_APP_URL="https://scheduler.yourcompany.com"
 
 - Built-in **Entra ID OIDC (Authorization Code + PKCE)** with JWKS ID-token verification (`src/lib/auth.ts`) activates automatically and fails closed in production (`NODE_ENV=production` + `GRAPH_MOCK_MODE="false"`).
 - External candidate booking endpoints (`/api/candidate/slots`, `/book`, `/reschedule`) stay public-by-token.
-- Panelists can only modify their own availability; internal management endpoints require `RECRUITER` or `ADMIN`.
+- Panelists can only **view and modify** their own availability (and recruiter/settings tabs are hidden and redirected to `/panelist`); internal management endpoints require `RECRUITER` or `ADMIN`.
 - `/api/candidate/reset` automatically returns `403 Forbidden` in live mode.
-- The top navigation badge automatically switches from **Mock Mode** to **Live Connected**.
+- The top navigation badge automatically switches from **Mock Mode** to **Outlook Connected**.
 
 ### 3. Migrate SQLite → PostgreSQL (3 Steps)
 The repo defaults to SQLite for zero-config local clones, and [`prisma/schema.prisma`](prisma/schema.prisma) is already PostgreSQL-compatible. For serverless (e.g., Vercel) or multi-user production hosting:
@@ -284,9 +284,9 @@ curl -X POST https://scheduler.yourcompany.com/api/cron/graph-subscriptions \
     ├── app/
     │   ├── api/                  # 16 REST route handlers (incl. auth & Graph cron)
     │   ├── book/[bookingToken]/  # Candidate self-serve booking portal
-    │   ├── panelist/             # Panelist availability & curation portal
+    │   ├── panelist/             # Panelist availability portal
     │   ├── recruiter/            # Recruiter operations hub
-    │   └── settings/             # Tier 1 global configuration portal
+    │   └── settings/             # Scheduling settings (company defaults)
     ├── components/               # Reusable UI primitives, modal & roster drawer
     └── lib/                      # Config resolver, scheduler, saga engine, Graph adapter
 ```
