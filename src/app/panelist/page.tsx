@@ -14,6 +14,7 @@ import {
   Sliders,
   Lock,
   Plane,
+  ChevronDown,
 } from "lucide-react";
 import { getErrorMessage } from "@/lib/types";
 
@@ -459,30 +460,33 @@ function PanelistPageContent() {
         <div className="flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-2 rounded-xl">
             <span className="text-xs text-slate-400 font-medium">Active Interviewer:</span>
-            <select
-              value={selectedPanelistId}
-              onChange={(e) => {
-                const nextId = e.target.value;
-                setSelectedPanelistId(nextId);
-                setSelectedStageId("");
-                const nextP = panelists.find((p) => p.id === nextId);
-                if (nextP) {
-                  setPrefForm({
-                    customMaxInterviewsPerDay: nextP.customMaxInterviewsPerDay ?? 2,
-                    customMaxInterviewsPerWeek: nextP.customMaxInterviewsPerWeek ?? 8,
-                    customBufferMinutes: nextP.customBufferMinutes ?? 15,
-                    treatTentativeAsBusy: nextP.treatTentativeAsBusy ?? false,
-                  });
-                }
-              }}
-              className="bg-slate-950 border border-slate-700 text-white text-xs font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-blue-500 cursor-pointer"
-            >
-              {panelists.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.title || p.department || "Panelist"})
-                </option>
-              ))}
-            </select>
+            <div className="relative flex items-center">
+              <select
+                value={selectedPanelistId}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setSelectedPanelistId(nextId);
+                  setSelectedStageId("");
+                  const nextP = panelists.find((p) => p.id === nextId);
+                  if (nextP) {
+                    setPrefForm({
+                      customMaxInterviewsPerDay: nextP.customMaxInterviewsPerDay ?? 2,
+                      customMaxInterviewsPerWeek: nextP.customMaxInterviewsPerWeek ?? 8,
+                      customBufferMinutes: nextP.customBufferMinutes ?? 15,
+                      treatTentativeAsBusy: nextP.treatTentativeAsBusy ?? false,
+                    });
+                  }
+                }}
+                className="appearance-none bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-semibold rounded-lg pl-2.5 pr-8 py-1.5 focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/30 cursor-pointer"
+              >
+                {panelists.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.title || p.department || "Panelist"})
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="absolute right-2.5 h-3.5 w-3.5 text-slate-400 pointer-events-none" aria-hidden="true" />
+            </div>
           </div>
 
           <button
@@ -794,7 +798,15 @@ function PanelistPageContent() {
                 <div className="text-[11px] text-slate-400 font-mono">
                   {new Date(evt.start).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} • {new Date(evt.start).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
                 </div>
-                <div className="text-[10px] uppercase font-bold text-amber-400 tracking-wide">
+                <div
+                  className={`text-[10px] uppercase font-bold tracking-wide ${
+                    evt.status === "oof"
+                      ? "text-purple-700 dark:text-purple-400"
+                      : evt.status === "tentative"
+                        ? "text-amber-700 dark:text-amber-400"
+                        : "text-rose-700 dark:text-rose-400"
+                  }`}
+                >
                   {evt.status === "oof" ? "Out of Office" : evt.status}
                 </div>
               </div>
@@ -838,7 +850,7 @@ function PanelistPageContent() {
                   onChange={(e) =>
                     setPrefForm({ ...prefForm, customMaxInterviewsPerDay: Number(e.target.value) })
                   }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
                 />
               </div>
 
@@ -855,7 +867,7 @@ function PanelistPageContent() {
                   onChange={(e) =>
                     setPrefForm({ ...prefForm, customMaxInterviewsPerWeek: Number(e.target.value) })
                   }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
                 />
               </div>
 
@@ -873,7 +885,7 @@ function PanelistPageContent() {
                   onChange={(e) =>
                     setPrefForm({ ...prefForm, customBufferMinutes: Number(e.target.value) })
                   }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
                 />
               </div>
 

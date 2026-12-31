@@ -11,6 +11,7 @@ import {
   Globe,
   RotateCcw,
   Users,
+  ChevronDown,
 } from "lucide-react";
 import { Badge, EmptyState } from "@/components/ui";
 import { getErrorMessage } from "@/lib/types";
@@ -353,21 +354,24 @@ function BookingPageContent() {
           <div className="flex items-center gap-2 text-xs text-slate-400">
             <Globe className="h-3.5 w-3.5 text-blue-400" />
             <label htmlFor="timezone-select" className="text-slate-300">Display Timezone:</label>
-            <select
-              id="timezone-select"
-              value={targetTimezone}
-              onChange={(e) => {
-                userSelectedTimezoneRef.current = true;
-                setTargetTimezone(e.target.value);
-              }}
-              className="bg-slate-950 border border-slate-700 text-white text-xs rounded-lg px-2.5 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 cursor-pointer"
-            >
-              {availableTimezones.map((tz) => (
-                <option key={tz.value} value={tz.value}>
-                  {tz.label}
-                </option>
-              ))}
-            </select>
+            <div className="relative flex items-center">
+              <select
+                id="timezone-select"
+                value={targetTimezone}
+                onChange={(e) => {
+                  userSelectedTimezoneRef.current = true;
+                  setTargetTimezone(e.target.value);
+                }}
+                className="appearance-none bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium rounded-lg pl-2.5 pr-8 py-1 focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/30 cursor-pointer"
+              >
+                {availableTimezones.map((tz) => (
+                  <option key={tz.value} value={tz.value}>
+                    {tz.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="absolute right-2 h-3.5 w-3.5 text-slate-400 pointer-events-none" aria-hidden="true" />
+            </div>
           </div>
         </div>
 
@@ -602,7 +606,7 @@ function BookingPageContent() {
                         placeholder="e.g. Schedule conflict with an existing commitment"
                         value={rescheduleReason}
                         onChange={(e) => setRescheduleReason(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                        className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
                       />
                     </div>
                   ) : (
@@ -616,7 +620,7 @@ function BookingPageContent() {
                         placeholder="e.g. Preferred audio/video setup or accessibility accommodations"
                         value={candidateNotes}
                         onChange={(e) => setCandidateNotes(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                        className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
                       />
                     </div>
                   )}

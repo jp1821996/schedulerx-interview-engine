@@ -168,7 +168,7 @@ export default function SettingsPage() {
                 step="15"
                 value={config.defaultInterviewDurationMins}
                 onChange={(e) => handleChange("defaultInterviewDurationMins", Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
               />
               <span className="text-[11px] text-slate-400 mt-1 block">Default interview length</span>
             </div>
@@ -185,7 +185,7 @@ export default function SettingsPage() {
                 step="5"
                 value={config.defaultBufferMinutes}
                 onChange={(e) => handleChange("defaultBufferMinutes", Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
               />
               <span className="text-[11px] text-slate-400 mt-1 block">Cooldown padding before/after</span>
             </div>
@@ -201,7 +201,7 @@ export default function SettingsPage() {
                 max="10"
                 value={config.defaultMaxInterviewsPerDay}
                 onChange={(e) => handleChange("defaultMaxInterviewsPerDay", Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
               />
               <span className="text-[11px] text-slate-400 mt-1 block">Daily panelist fatigue cap</span>
             </div>
@@ -217,7 +217,7 @@ export default function SettingsPage() {
                 max="40"
                 value={config.defaultMaxInterviewsPerWeek}
                 onChange={(e) => handleChange("defaultMaxInterviewsPerWeek", Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
               />
               <span className="text-[11px] text-slate-400 mt-1 block">Weekly fatigue cap</span>
             </div>
@@ -243,7 +243,7 @@ export default function SettingsPage() {
                 max="72"
                 value={config.minBookingLeadTimeHours}
                 onChange={(e) => handleChange("minBookingLeadTimeHours", Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
               />
               <span className="text-[11px] text-slate-400 mt-1 block">Slots closer than this are hidden</span>
             </div>
@@ -259,7 +259,7 @@ export default function SettingsPage() {
                 max="72"
                 value={config.candidateRescheduleCutoffHours}
                 onChange={(e) => handleChange("candidateRescheduleCutoffHours", Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
               />
               <span className="text-[11px] text-slate-400 mt-1 block">Self-reschedule locks within window</span>
             </div>
@@ -275,7 +275,7 @@ export default function SettingsPage() {
                 max="5"
                 value={config.maxCandidateSelfReschedules}
                 onChange={(e) => handleChange("maxCandidateSelfReschedules", Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
               />
               <span className="text-[11px] text-slate-400 mt-1 block">Attempts before recruiter locks</span>
             </div>
@@ -291,7 +291,7 @@ export default function SettingsPage() {
                 max="168"
                 value={config.panelistSlotResponseSlaHours}
                 onChange={(e) => handleChange("panelistSlotResponseSlaHours", Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
               />
               <span className="text-[11px] text-slate-400 mt-1 block">Target window to submit availability</span>
             </div>
@@ -384,7 +384,7 @@ export default function SettingsPage() {
                 step="5"
                 value={config.maxSequentialGapMinutes}
                 onChange={(e) => handleChange("maxSequentialGapMinutes", Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
               />
               <span className="text-[11px] text-slate-400 mt-1 block">
                 Allowable break between contiguous same-day rounds

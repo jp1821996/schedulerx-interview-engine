@@ -919,8 +919,23 @@ function RecruiterDashboardContent() {
                             <span className="font-semibold text-blue-400 block">
                               Confirmed Booking (Attempt #{confirmedBooking.attemptNumber})
                             </span>
-                            <span className="text-slate-300">
-                              Time: {new Date(confirmedBooking.startTime).toUTCString()} - {new Date(confirmedBooking.endTime).toUTCString()}
+                            <span className="text-slate-600 dark:text-slate-300">
+                              Time:{" "}
+                              {new Date(confirmedBooking.startTime).toLocaleString("en-US", {
+                                weekday: "short",
+                                month: "short",
+                                day: "numeric",
+                                hour: "numeric",
+                                minute: "2-digit",
+                                timeZone: loop.targetTimezone || "UTC",
+                              })}{" "}
+                              –{" "}
+                              {new Date(confirmedBooking.endTime).toLocaleTimeString("en-US", {
+                                hour: "numeric",
+                                minute: "2-digit",
+                                timeZone: loop.targetTimezone || "UTC",
+                              })}{" "}
+                              ({loop.targetTimezone || "UTC"})
                             </span>
                           </div>
 
@@ -1020,7 +1035,7 @@ function RecruiterDashboardContent() {
                   value={outcomeNotes}
                   onChange={(e) => setOutcomeNotes(e.target.value)}
                   placeholder="Notes from debrief or cancellation reason..."
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
                 />
               </div>
             </div>
@@ -1206,7 +1221,7 @@ function RecruiterDashboardContent() {
                   placeholder="e.g. Staff Distributed Systems Engineer Loop"
                   value={newLoop.title}
                   onChange={(e) => setNewLoop({ ...newLoop, title: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
                 />
               </div>
 
@@ -1220,7 +1235,7 @@ function RecruiterDashboardContent() {
                     placeholder="Candidate full name"
                     value={newLoop.candidateName}
                     onChange={(e) => setNewLoop({ ...newLoop, candidateName: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
                   />
                 </div>
                 <div>
@@ -1232,7 +1247,7 @@ function RecruiterDashboardContent() {
                     placeholder="candidate@example.com"
                     value={newLoop.candidateEmail}
                     onChange={(e) => setNewLoop({ ...newLoop, candidateEmail: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
                   />
                 </div>
               </div>
@@ -1244,7 +1259,7 @@ function RecruiterDashboardContent() {
                     id="newLoopFormat"
                     value={newLoop.format}
                     onChange={(e) => setNewLoop({ ...newLoop, format: e.target.value as LoopItem["format"] })}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
                   >
                     <option value="ONE_ON_ONE">1-on-1 Screen</option>
                     <option value="PANEL">Panel (Multi-Panelist Overlap)</option>
@@ -1260,7 +1275,7 @@ function RecruiterDashboardContent() {
                     required
                     value={newLoop.dateRangeStart}
                     onChange={(e) => setNewLoop({ ...newLoop, dateRangeStart: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
                   />
                 </div>
                 <div>
@@ -1271,7 +1286,7 @@ function RecruiterDashboardContent() {
                     required
                     value={newLoop.dateRangeEnd}
                     onChange={(e) => setNewLoop({ ...newLoop, dateRangeEnd: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
                   />
                 </div>
               </div>
@@ -1292,7 +1307,7 @@ function RecruiterDashboardContent() {
                           updated[0].title = e.target.value;
                           setNewLoop({ ...newLoop, stages: updated });
                         }}
-                        className="w-full px-3 py-2 rounded bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                        className="w-full px-3 py-2 rounded bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
                       />
                     </div>
                     <div>
@@ -1309,7 +1324,7 @@ function RecruiterDashboardContent() {
                           updated[0].durationMins = Number(e.target.value);
                           setNewLoop({ ...newLoop, stages: updated });
                         }}
-                        className="w-full px-3 py-2 rounded bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                        className="w-full px-3 py-2 rounded bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
                       />
                     </div>
                   </div>
