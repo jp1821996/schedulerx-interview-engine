@@ -1,0 +1,187 @@
+// Enterprise Internal Interview Scheduling Engine Schema (PostgreSQL / Supabase)
+// Used for Vercel + Supabase cloud deployments while prisma/schema.prisma remains SQLite for zero-config local clones.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// -------------------------------------------------------------
+// 1. TIER 1: GLOBAL SCHEDULING CONFIGURATION
+// -------------------------------------------------------------
+model SystemConfig {
+  id                                String   @id @default("global_default")
+  defaultInterviewDurationMins      Int      @default(60)
+  defaultBufferMinutes              Int      @default(15)
+  defaultMaxInterviewsPerDay        Int      @default(2)
+  defaultMaxInterviewsPerWeek       Int      @default(8)
+  minBookingLeadTimeHours           Int      @default(4)
+  candidateRescheduleCutoffHours    Int      @default(12)
+  maxCandidateSelfReschedules       Int      @default(1)
+  panelistSlotResponseSlaHours      Int      @default(24)
+  urgentRescheduleSlaHours          Int      @default(4)
+  treatTentativeAsBusy              Boolean  @default(false)
+  ignoreAllDayBusyBanners           Boolean  @default(true)
+  autoFallbackToOutlookOnSlaExpiry  Boolean  @default(false)
+  maxSequentialGapMinutes           Int      @default(15)
+  enforceStrictStageOrder           Boolean  @default(true)
+  createdAt                         DateTime @default(now())
+  updatedAt                         DateTime @updatedAt
+}
+
+// -------------------------------------------------------------
+// 2. USERS (RECRUITERS, PANELISTS, ADMINS) & TIER 2 PREFERENCES
+// -------------------------------------------------------------
+model User {
+  id                          String                 @id @default(cuid())
+  name                        String
+  email                       String                 @unique
+  role                        String                 @default("PANELIST") // "RECRUITER", "PANELIST", "ADMIN"
+  title                       String?                // e.g. "Senior Staff Engineer"
+  department                  String?                // e.g. "Infrastructure"
+  timezone                    String                 @default("Asia/Kolkata")
+  avatarUrl                   String?
+
+  // Tier 2: Panelist Personal Preference Overrides (null = fallback to SystemConfig)
+  customMaxInterviewsPerDay   Int?
+  customMaxInterviewsPerWeek  Int?
+  customBufferMinutes         Int?
+  treatTentativeAsBusy        Boolean?
+  weeklyTemplateJson          String?                // JSON array of recurring preferred windows
+
+  // Relationships
+  assignedStages              StagePanelist[]
+  createdLoops                InterviewLoop[]        @relation("RecruiterLoops")
+  markedWindows               PanelistMarkedWindow[]
+
+  createdAt                   DateTime               @default(now())
+  updatedAt                   DateTime               @updatedAt
+}
+
+// -------------------------------------------------------------
+// 3. INTERVIEW LOOPS (THE OVERARCHING CANDIDATE JOURNEY)
+// -------------------------------------------------------------
+model InterviewLoop {
+  id                          String           @id @default(cuid())
+  title                       String           // e.g. "Senior Backend Engineer - Technical Loop"
+  candidateName               String
+  candidateEmail              String
+  candidatePhone              String?
+  targetTimezone              String           @default("Asia/Kolkata")
+  dateRangeStart              DateTime         // UTC
+  dateRangeEnd                DateTime         // UTC
+  format                      String           // "ONE_ON_ONE", "PANEL", "SAME_DAY_SEQUENTIAL", "GATE_KEPT_MULTI_STAGE"
+  status                      String           @default("AWAITING_PANELIST_SLOTS")
+  // Statuses: "DRAFT", "AWAITING_PANELIST_SLOTS", "READY_FOR_CANDIDATE", "BOOKED", "IN_PROGRESS", "COMPLETED", "CANCELLED"
+
+  recruiterId                 String
+  recruiter                   User             @relation("RecruiterLoops", fields: [recruiterId], references: [id])
+
+  // Tier 3 Loop-level Overrides
+  overrideBufferMinutes       Int?
+  overrideMaxSequentialGapMins Int?
+  allowOutlookFallback        Boolean          @default(false) // Recruiter Override: Bypass manual selection & use full Outlook Free/Busy
+
+  stages                      InterviewStage[]
+
+  createdAt                   DateTime         @default(now())
+  updatedAt                   DateTime         @updatedAt
+}
+
+// -------------------------------------------------------------
+// 4. INTERVIEW STAGES (ROUNDS INSIDE A LOOP)
+// -------------------------------------------------------------
+model InterviewStage {
+  id                          String                 @id @default(cuid())
+  loopId                      String
+  loop                        InterviewLoop          @relation(fields: [loopId], references: [id], onDelete: Cascade)
+  title                       String                 // e.g. "System Architecture & Scalability"
+  stageOrder                  Int                    // 1, 2, 3...
+  durationMins                Int                    @default(60)
+
+  // Tier 3 Stage-level Overrides
+  bufferMinutes               Int?
+  maxSequentialGapMins        Int?
+  isStrictOrder               Boolean                @default(true) // Enforce Stage N-1 completion before Stage N unlocks
+  allowOutlookFallback        Boolean                @default(false) // Stage-level bypass
+
+  status                      String                 @default("LOCKED")
+  // Statuses: "LOCKED", "AWAITING_PANELIST_SLOTS", "READY_FOR_CANDIDATE", "BOOKED", "COMPLETED_PASSED", "COMPLETED_REJECTED", "NO_SHOW_CANDIDATE", "NO_SHOW_PANELIST", "RESCHEDULE_REQUIRED"
+
+  bookingToken                String                 @unique @default(cuid())
+  bookingTokenExpiry          DateTime?
+
+  // Relationships
+  panelists                   StagePanelist[]
+  markedWindows               PanelistMarkedWindow[]
+  bookings                    Booking[]              // 1-to-many relationship for tracking attempt history & no-shows
+
+  createdAt                   DateTime               @default(now())
+  updatedAt                   DateTime               @updatedAt
+}
+
+// -------------------------------------------------------------
+// 5. STAGE PANELIST JOIN TABLE
+// -------------------------------------------------------------
+model StagePanelist {
+  id                          String         @id @default(cuid())
+  stageId                     String
+  stage                       InterviewStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  panelistId                  String
+  panelist                    User           @relation(fields: [panelistId], references: [id], onDelete: Cascade)
+  isLead                      Boolean        @default(false)
+  hasSubmittedSlots           Boolean        @default(false)
+  slaDeadline                 DateTime?      // When panelist is expected to submit slots
+
+  createdAt                   DateTime       @default(now())
+  updatedAt                   DateTime       @updatedAt
+
+  @@unique([stageId, panelistId])
+}
+
+// -------------------------------------------------------------
+// 6. PANELIST MARKED AVAILABILITY WINDOWS (LAYER 1 OF ENGINE)
+// -------------------------------------------------------------
+model PanelistMarkedWindow {
+  id                          String         @id @default(cuid())
+  stageId                     String
+  stage                       InterviewStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  panelistId                  String
+  panelist                    User           @relation(fields: [panelistId], references: [id], onDelete: Cascade)
+  startTime                   DateTime       // UTC
+  endTime                     DateTime       // UTC
+  isTemplateApplied           Boolean        @default(false)
+  createdAt                   DateTime       @default(now())
+
+  @@index([stageId, panelistId])
+}
+
+// -------------------------------------------------------------
+// 7. BOOKINGS & RESCHEDULE ATTEMPTS (1-TO-MANY PER STAGE)
+// -------------------------------------------------------------
+model Booking {
+  id                          String         @id @default(cuid())
+  stageId                     String
+  stage                       InterviewStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  attemptNumber               Int            @default(1)
+  startTime                   DateTime       // UTC
+  endTime                     DateTime       // UTC
+  status                      String         @default("CONFIRMED")
+  // Statuses: "CONFIRMED", "CANCELLED_BY_CANDIDATE", "CANCELLED_BY_PANELIST", "CANCELLED_BY_RECRUITER", "RESCHEDULED", "NO_SHOW"
+
+  cancelReason                String?
+  teamsMeetingUrl             String?
+  outlookEventId              String?
+  candidateNotes              String?
+
+  createdAt                   DateTime       @default(now())
+  updatedAt                   DateTime       @updatedAt
+
+  @@index([stageId, status])
+  @@index([status, startTime, endTime])
+}

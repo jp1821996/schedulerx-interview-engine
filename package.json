@@ -16,10 +16,12 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:vercel": "prisma generate --schema=prisma/schema.postgresql.prisma && next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "setup": "prisma generate && prisma db push && prisma db seed",
+    "db:push:pg": "prisma db push --schema=prisma/schema.postgresql.prisma",
     "db:seed": "prisma db seed"
   },
   "dependencies": {
