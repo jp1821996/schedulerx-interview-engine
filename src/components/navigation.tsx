@@ -14,7 +14,7 @@ import {
   LogIn,
   LogOut,
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 
 interface SessionState {
   authEnabled: boolean;
@@ -25,6 +25,30 @@ interface SessionState {
 export function Navigation() {
   const pathname = usePathname();
   const [showLinksMenu, setShowLinksMenu] = useState(false);
+  const linksMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showLinksMenu) return;
+
+    function handlePointerDown(event: MouseEvent) {
+      if (linksMenuRef.current && !linksMenuRef.current.contains(event.target as Node)) {
+        setShowLinksMenu(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setShowLinksMenu(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showLinksMenu]);
   const [session, setSession] = useState<SessionState>({
     authEnabled: false,
     isMockMode: null,
@@ -198,13 +222,13 @@ export function Navigation() {
           <div className="flex items-center gap-2 shrink-0">
             {/* Candidate Booking Links Quick Jump Dropdown (demo/mock mode only) */}
             {session.isMockMode === true && (
-              <div className="relative">
+              <div className="relative" ref={linksMenuRef}>
                 <button
                   type="button"
                   onClick={() => setShowLinksMenu(!showLinksMenu)}
                   aria-expanded={showLinksMenu}
                   aria-haspopup="menu"
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all border border-slate-700/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  className="cursor-pointer flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all border border-slate-700/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                 >
                   <ExternalLink className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
                   <span className="hidden md:inline">Demo Links</span>
@@ -212,9 +236,7 @@ export function Navigation() {
                 </button>
 
                 {showLinksMenu && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setShowLinksMenu(false)} />
-                    <div className="absolute right-0 mt-2 w-80 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl p-2 z-50">
+                  <div className="absolute right-0 mt-2 w-80 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl p-2 z-50">
                       <div className="px-3 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800">
                         Sample Candidate Self-Serve Links
                       </div>
@@ -238,7 +260,6 @@ export function Navigation() {
                         ))}
                       </div>
                     </div>
-                  </>
                 )}
               </div>
             )}
