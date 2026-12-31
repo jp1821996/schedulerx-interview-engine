@@ -1,14 +1,53 @@
 # SchedulerX — Enterprise Interview Orchestration Engine
 
 ![CI](https://github.com/jp1821996/schedulerx-interview-engine/actions/workflows/ci.yml/badge.svg)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-schedulerx--demo.vercel.app-2563EB?logo=vercel&logoColor=white)](https://schedulerx-demo.vercel.app)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6)
 ![Prisma](https://img.shields.io/badge/Prisma-6-2D3748)
 
+**🚀 Try the live interactive demo:** **[https://schedulerx-demo.vercel.app](https://schedulerx-demo.vercel.app)** *(no login required — runs on simulated Outlook calendars backed by Supabase PostgreSQL)*.
+
 **SchedulerX** is a full-stack internal interview scheduling and calendar orchestration engine built to replace manual recruiting back-and-forth. It combines **dual-layer availability math**, **3-tier cascading governance**, **2-phase saga booking**, and **Microsoft Graph / Entra ID integration** (with a deterministic offline mock mode so anyone can clone and run it with zero external credentials).
 
-> **Demo Mode:** Ships with `GRAPH_MOCK_MODE="true"` and SQLite pre-seeded with realistic panelists, schedules, and 4 interview loop topologies. No Azure tenant or external database is required to explore the app locally.
+---
+
+## Product Case Study (PM Perspective)
+
+### The Problem
+Coordinating multi-round technical interviews is a high-friction bottleneck for recruiters, interviewers, and candidates alike:
+- **Email ping-pong:** Finding mutual availability across 2–3 busy engineers and a candidate can take days.
+- **Hidden calendar nuance:** "Free" on Outlook does not mean willing to interview — engineers protect deep-work blocks, hold tentative meetings, and burn out when booked back-to-back.
+- **Fragile edge cases:** Multi-stage loops break silently when a panelist declines after booking, goes Out of Office, misses a response deadline, or two candidates race for the last open slot.
+
+### Users & Jobs-to-be-Done
+| Persona | Core Job | Portal |
+| :--- | :--- | :--- |
+| **Recruiter / Coordinator** | Launch loops, spot blocked rounds early, swap interviewers, and resolve conflicts without spreadsheets | `/recruiter` |
+| **Interviewer (Panelist)** | Offer preferred slots without exposing their entire Outlook calendar, protect daily/weekly limits, and align with co-panelists | `/panelist` |
+| **Candidate** | Pick a time in their own timezone and receive instant Teams confirmation — with safe self-serve rescheduling | `/book/[bookingToken]` |
+| **Talent Ops / Admin** | Set company-wide defaults once while letting teams and interviewers override where needed | `/settings` |
+
+### Key Product Decisions & Tradeoffs
+1. **Selected availability over raw Outlook access (two-layer slot math):** Exposing every free hour maximizes slots but causes pushback and reschedules from interviewers guarding focus time. Asking panelists to pick preferred windows — intersected with live Outlook busy/Out of Office checks — protects interviewer trust, with an explicit recruiter override when deadlines slip.
+2. **3-tier cascading rules (Base → Personal → Per-Round):** Rigid global rules fail across departments, while per-interview setup creates fatigue. Layering defaults with the *strictest* fatigue limit and *largest* break across co-panelists handles both scale and exceptions.
+3. **One link per round + atomic double-booking protection:** External candidates should never need to create an account. Tokenized links reduce drop-off, while just-in-time calendar re-verification + transactional rollback prevent embarrassing double-bookings (especially across back-to-back sequential rounds).
+4. **Role-gated UX + dual-mode architecture:** Panelists never see Recruiter/Settings tabs or other panelists' calendars in live mode, and an offline `Mock Mode` lets stakeholders and engineers evaluate the entire product immediately — while preserving a clean `.env`-only path to live Microsoft 365 / Entra ID SSO, RBAC, and daily webhook renewal.
+5. **Dual-schema deployment tradeoff:** Keeping `prisma/schema.prisma` on SQLite preserves zero-config local clones, while `prisma/schema.postgresql.prisma` powers the live Vercel + Supabase showcase.
+
+### Edge Cases Explicitly Designed For
+- **Panel zero-overlap & co-panelist alignment:** Green overlap guides help the 2nd panelist match slots already offered by the 1st; recruiters get early warnings when overlap drops to zero.
+- **All-day notices vs. Out of Office:** Company-wide 24h banners (e.g., hackathons) can be ignored without accidentally booking over real Out of Office time off.
+- **Sequential back-to-back integrity:** If Round 2 of a same-day chain fails to book, Round 1's Teams invite is automatically rolled back so candidates are never left half-scheduled.
+- **Reschedule guardrails:** Configurable cutoff windows and self-reschedule caps balance candidate flexibility against last-minute panel disruption.
+- **Stale / post-booking conflicts:** Microsoft Graph webhook alerts flip impacted rounds to `Reschedule Needed` when an interviewer modifies or cancels an event directly in Outlook.
+
+### How Success Would Be Measured (Target Metrics)
+- **Time-to-schedule** (loop creation → confirmed booking)
+- **Panelist response time** (assignment → slots submitted within target deadline)
+- **Zero double-booking rate** & **reschedule rate** per interview loop
+- **Interviewer adoption / override rate** (how often recruiters must bypass manual slot selection)
 
 ---
 
