@@ -27,7 +27,7 @@
 }
 
 [data-theme="light"] {
-  --background: #f8fafc;
+  --background: #eef2f6;
   --foreground: #0f172a;
   --card: #ffffff;
   --card-elevated: #f1f5f9;
@@ -105,12 +105,12 @@ body {
    ========================================================================== */
 
 [data-theme="light"] {
-  background-color: #f8fafc;
+  background-color: #eef2f6;
   color: #0f172a;
 }
 
 [data-theme="light"] body {
-  background-color: #f8fafc;
+  background-color: #eef2f6;
   color: #0f172a;
 }
 

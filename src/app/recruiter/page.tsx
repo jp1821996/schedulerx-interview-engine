@@ -324,41 +324,68 @@ function RecruiterDashboardContent() {
   }
 
   function getFormatBadge(format: string) {
+    const pillClass =
+      "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-white text-slate-700 border border-slate-200 shadow-xs dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700/80 dark:shadow-none";
     switch (format) {
       case "ONE_ON_ONE":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700/80">
-            <User className="h-3 w-3 text-slate-400" />
+          <span className={pillClass}>
+            <User className="h-3 w-3 text-slate-500 dark:text-slate-400" />
             1-on-1 Screen
           </span>
         );
       case "PANEL":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700/80">
-            <Users className="h-3 w-3 text-slate-400" />
+          <span className={pillClass}>
+            <Users className="h-3 w-3 text-slate-500 dark:text-slate-400" />
             Panel Interview (Overlap)
           </span>
         );
       case "SAME_DAY_SEQUENTIAL":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700/80">
-            <Clock className="h-3 w-3 text-slate-400" />
+          <span className={pillClass}>
+            <Clock className="h-3 w-3 text-slate-500 dark:text-slate-400" />
             Same-Day Sequential
           </span>
         );
       case "GATE_KEPT_MULTI_STAGE":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700/80">
-            <Layers className="h-3 w-3 text-slate-400" />
+          <span className={pillClass}>
+            <Layers className="h-3 w-3 text-slate-500 dark:text-slate-400" />
             Gate-Kept Multi-Stage
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700/80">
+          <span className={pillClass}>
             {format}
           </span>
         );
+    }
+  }
+
+  function formatLoopStatus(status: string) {
+    switch (status) {
+      case "READY_FOR_CANDIDATE":
+        return "Ready for Candidate";
+      case "AWAITING_PANELIST_SLOTS":
+        return "Awaiting Slots";
+      case "IN_PROGRESS":
+        return "In Progress";
+      case "BOOKED":
+        return "Confirmed";
+      case "RESCHEDULE_REQUIRED":
+        return "Reschedule Needed";
+      case "COMPLETED":
+        return "Completed";
+      case "CANCELLED":
+        return "Cancelled";
+      default:
+        return status
+          .toLowerCase()
+          .split("_")
+          .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
+          .join(" ");
     }
   }
 
@@ -694,38 +721,38 @@ function RecruiterDashboardContent() {
           filteredLoops.map((loop) => (
             <div
               key={loop.id}
-              className="rounded-2xl bg-slate-900/90 border border-slate-800 border-t-white/10 shadow-xl overflow-hidden"
+              className="rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 dark:border-t-white/10 shadow-sm dark:shadow-xl overflow-hidden"
             >
             {/* Loop Header */}
-            <div className="p-6 bg-slate-950/60 border-b border-slate-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="p-6 bg-slate-100/90 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   {getFormatBadge(loop.format)}
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-slate-600 dark:text-slate-400">
                     Target: {new Date(loop.dateRangeStart).toLocaleDateString()} - {new Date(loop.dateRangeEnd).toLocaleDateString()}
                   </span>
                   <span className="text-xs text-slate-400">•</span>
-                  <span className="text-xs text-slate-400">TZ: {loop.targetTimezone}</span>
+                  <span className="text-xs text-slate-600 dark:text-slate-400">TZ: {loop.targetTimezone}</span>
                 </div>
-                <h2 className="text-lg font-bold text-white tracking-tight">{loop.title}</h2>
-                <div className="flex items-center gap-2 text-xs text-slate-300">
-                  <span className="font-semibold text-blue-400">Candidate: {loop.candidateName}</span>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">{loop.title}</h2>
+                <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 flex-wrap">
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">Candidate: {loop.candidateName}</span>
                   <span>({loop.candidateEmail})</span>
                   <span>• Recruiter: {loop.recruiter.name}</span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-400">Status:</span>
-                <span className="text-xs font-bold text-slate-200 px-3 py-1 rounded-full bg-slate-800 border border-slate-700">
-                  {loop.status}
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-xs text-slate-600 dark:text-slate-400">Status:</span>
+                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 px-3 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs dark:shadow-none">
+                  {formatLoopStatus(loop.status)}
                 </span>
               </div>
             </div>
 
             {/* Stages Grid */}
             <div className="p-6 space-y-4">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                 Interview Stages ({loop.stages.length})
               </span>
 
@@ -733,11 +760,16 @@ function RecruiterDashboardContent() {
                 {loop.stages.map((stage) => {
                   const confirmedBooking = stage.bookings.find((b) => b.status === "CONFIRMED");
                   const feasibility = stage.feasibility;
+                  const stageNeedsAttention =
+                    stage.status === "AWAITING_PANELIST_SLOTS" ||
+                    stage.status === "RESCHEDULE_REQUIRED" ||
+                    Boolean(feasibility?.hasZeroOverlapWarning) ||
+                    Boolean(feasibility?.hasTimelineCollision);
 
                   return (
                     <div
                       key={stage.id}
-                      className="p-5 rounded-xl bg-slate-950/70 border border-slate-800/90 border-t-white/10 space-y-4 hover:border-slate-700 transition-all"
+                      className="p-5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/90 dark:border-t-white/10 space-y-4 hover:border-slate-300 dark:hover:border-slate-700 transition-all"
                     >
                       {/* Stage Top Bar */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -793,7 +825,11 @@ function RecruiterDashboardContent() {
                                 setSwapOldPanelistId("");
                               }
                             }}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 text-xs font-semibold border border-amber-500/25 transition-colors"
+                            className={`cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                              stageNeedsAttention
+                                ? "bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border-amber-500/25"
+                                : "bg-white hover:bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700"
+                            }`}
                           >
                             <Shuffle className="h-3.5 w-3.5" />
                             <span>Collision & Override Actions</span>
@@ -861,14 +897,14 @@ function RecruiterDashboardContent() {
                               {feasibility.hasZeroOverlapWarning && (
                                 <span className="px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[11px] font-bold flex items-center gap-1">
                                   <AlertTriangle className="h-3 w-3" />
-                                  ZERO_OVERLAP_WARNING
+                                  Zero Overlap Warning
                                 </span>
                               )}
 
                               {feasibility.hasTimelineCollision && (
                                 <span className="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-bold flex items-center gap-1">
                                   <ShieldAlert className="h-3 w-3" />
-                                  TIMELINE_COLLISION_DETECTED
+                                  Timeline Collision
                                 </span>
                               )}
                             </div>
