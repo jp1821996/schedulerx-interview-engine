@@ -17,8 +17,16 @@ import {
   ChevronDown,
   Check,
   CalendarRange,
+  X,
 } from "lucide-react";
 import { getErrorMessage } from "@/lib/types";
+
+function normalizeSlotsKey(slots: { start: string; end: string }[]): string {
+  return [...slots]
+    .map((s) => `${new Date(s.start).toISOString()}|${new Date(s.end).toISOString()}`)
+    .sort()
+    .join(",");
+}
 
 interface MarkedWindow {
   id: string;
@@ -92,6 +100,18 @@ function PanelistPageContent() {
   const [submitting, setSubmitting] = useState(false);
   const [notification, setNotification] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
+  useEffect(() => {
+    if (!notification) return;
+    const timer = setTimeout(() => {
+      setNotification(null);
+    }, notification.type === "error" ? 5000 : 4500);
+    return () => clearTimeout(timer);
+  }, [notification]);
+
+  function showToast(type: "success" | "error", text: string) {
+    setNotification({ type, text });
+  }
+
   // Active Stage Assignment Data
   const [assignedStages, setAssignedStages] = useState<StageDetail[]>([]);
   const [selectedStageId, setSelectedStageId] = useState<string>("");
@@ -100,6 +120,8 @@ function PanelistPageContent() {
 
   // Local state for manually painted/curated slot intervals [startISO, endISO]
   const [curatedSlots, setCuratedSlots] = useState<{ start: string; end: string }[]>([]);
+  const [savedSlotsKey, setSavedSlotsKey] = useState<string>("");
+  const [justSaved, setJustSaved] = useState<boolean>(false);
 
   // Tier 2 Preference Modal State
   const [showPrefModal, setShowPrefModal] = useState(false);
@@ -181,11 +203,15 @@ function PanelistPageContent() {
                 end: new Date(w.endTime).toISOString(),
               }));
             setCuratedSlots(myMarked);
+            setSavedSlotsKey(normalizeSlotsKey(myMarked));
+            setJustSaved(false);
           } else {
             setSelectedStageId("");
             setOutlookSchedule(data.outlookSchedule || []);
             setCoPanelistWindows([]);
             setCuratedSlots([]);
+            setSavedSlotsKey("");
+            setJustSaved(false);
           }
         }
       } catch (err) {
@@ -198,6 +224,12 @@ function PanelistPageContent() {
 
   const activeStage = assignedStages.find((s) => s.id === selectedStageId);
   const activePanelist = panelists.find((p) => p.id === selectedPanelistId);
+  const currentSlotsKey = useMemo(() => normalizeSlotsKey(curatedSlots), [curatedSlots]);
+  const isDirty = currentSlotsKey !== savedSlotsKey;
+  const activeStageHasSubmitted = Boolean(
+    activeStage?.panelists.find((p) => p.panelistId === selectedPanelistId)?.hasSubmittedSlots
+  );
+  const isSavedState = !isDirty && (justSaved || (activeStageHasSubmitted && curatedSlots.length > 0));
 
   // Generate 1-hour calendar blocks across the stage's date range using the loop/panelist timezone
   const displayTimezone = activeStage?.loop?.targetTimezone || activePanelist?.timezone || "Asia/Kolkata";
@@ -306,13 +338,14 @@ function PanelistPageContent() {
   // Toggle slot selection
   function toggleSlot(startISO: string, endISO: string, status: string) {
     if (status === "OUTLOOK_BUSY" || status === "OUTLOOK_OOF") {
-      setNotification({
-        type: "error",
-        text: "Cannot select this block: You have a conflicting event scheduled on your Microsoft Outlook calendar.",
-      });
-      setTimeout(() => setNotification(null), 3000);
+      showToast(
+        "error",
+        "Cannot select this block: You have a conflicting event scheduled on your Microsoft Outlook calendar."
+      );
       return;
     }
+
+    setJustSaved(false);
 
     const sTime = new Date(startISO).getTime();
     const eTime = new Date(endISO).getTime();
@@ -338,6 +371,8 @@ function PanelistPageContent() {
 
     try {
       setSubmitting(true);
+      const count = curatedSlots.length;
+      const submittedKey = normalizeSlotsKey(curatedSlots);
       const res = await fetch("/api/panelist/availability", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -351,16 +386,34 @@ function PanelistPageContent() {
 
       const data = await res.json();
       if (data.success) {
-        setNotification({
-          type: "success",
-          text: `Saved ${curatedSlots.length} available slots for ${activeStage.loop.candidateName}'s round!`,
-        });
-        setTimeout(() => setNotification(null), 4000);
+        setSavedSlotsKey(submittedKey);
+        setJustSaved(true);
+        showToast(
+          "success",
+          count > 0
+            ? `Saved ${count} available slot${count === 1 ? "" : "s"} for ${activeStage.loop.candidateName}!`
+            : `Cleared offered slots for ${activeStage.loop.candidateName}.`
+        );
+
+        // Reload stage data so the stage card pill updates immediately (e.g. Slots Pending -> Slots Offered)
+        const reloadRes = await fetch(
+          `/api/panelist/availability?panelistId=${selectedPanelistId}&stageId=${activeStage.id}`
+        );
+        const reloadData = await reloadRes.json();
+        if (reloadData.success) {
+          const stages: StageDetail[] = reloadData.panelist.assignedStages.map(
+            (as: { stage: StageDetail }) => as.stage
+          );
+          setAssignedStages(stages);
+          if (reloadData.coPanelistWindows) {
+            setCoPanelistWindows(reloadData.coPanelistWindows);
+          }
+        }
       } else {
-        setNotification({ type: "error", text: data.error || "Failed to save slots." });
+        showToast("error", data.error || "Failed to save slots.");
       }
     } catch (err: unknown) {
-      setNotification({ type: "error", text: getErrorMessage(err, "Error saving availability.") });
+      showToast("error", getErrorMessage(err, "Error saving availability."));
     } finally {
       setSubmitting(false);
     }
@@ -384,31 +437,38 @@ function PanelistPageContent() {
 
       const data = await res.json();
       if (data.success) {
-        setNotification({
-          type: "success",
-          text: data.message || "Weekly template applied successfully!",
-        });
-        setTimeout(() => setNotification(null), 4000);
+        showToast("success", data.message || "Weekly template applied successfully!");
 
-        // Reload data to see template slots
+        // Reload data to see template slots and updated stage pill status
         const reloadRes = await fetch(
           `/api/panelist/availability?panelistId=${selectedPanelistId}&stageId=${activeStage.id}`
         );
         const reloadData = await reloadRes.json();
-        if (reloadData.success && reloadData.targetStage) {
-          const myMarked = (reloadData.targetStage.markedWindows || [])
-            .filter((w: MarkedWindow) => w.panelistId === selectedPanelistId)
-            .map((w: MarkedWindow) => ({
-              start: new Date(w.startTime).toISOString(),
-              end: new Date(w.endTime).toISOString(),
-            }));
-          setCuratedSlots(myMarked);
+        if (reloadData.success) {
+          const stages: StageDetail[] = reloadData.panelist.assignedStages.map(
+            (as: { stage: StageDetail }) => as.stage
+          );
+          setAssignedStages(stages);
+          if (reloadData.targetStage) {
+            const myMarked = (reloadData.targetStage.markedWindows || [])
+              .filter((w: MarkedWindow) => w.panelistId === selectedPanelistId)
+              .map((w: MarkedWindow) => ({
+                start: new Date(w.startTime).toISOString(),
+                end: new Date(w.endTime).toISOString(),
+              }));
+            setCuratedSlots(myMarked);
+            setSavedSlotsKey(normalizeSlotsKey(myMarked));
+            setJustSaved(true);
+          }
+          if (reloadData.coPanelistWindows) {
+            setCoPanelistWindows(reloadData.coPanelistWindows);
+          }
         }
       } else {
-        setNotification({ type: "error", text: data.error || "Failed to apply template." });
+        showToast("error", data.error || "Failed to apply template.");
       }
     } catch (err: unknown) {
-      setNotification({ type: "error", text: getErrorMessage(err, "Error applying template.") });
+      showToast("error", getErrorMessage(err, "Error applying template."));
     } finally {
       setSubmitting(false);
     }
@@ -432,8 +492,7 @@ function PanelistPageContent() {
           prev.map((p) => (p.id === selectedPanelistId ? { ...p, ...data.user } : p))
         );
         setShowPrefModal(false);
-        setNotification({ type: "success", text: "Personal scheduling preferences updated!" });
-        setTimeout(() => setNotification(null), 4000);
+        showToast("success", "Personal scheduling preferences updated!");
       }
     } catch (err) {
       console.error(err);
@@ -520,14 +579,28 @@ function PanelistPageContent() {
 
       {notification && (
         <div
-          className={`flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium border transition-all ${
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-5 right-5 z-50 max-w-sm flex items-start gap-2.5 px-4 py-3 rounded-xl text-sm font-medium border shadow-2xl transition-all ${
             notification.type === "success"
-              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-              : "bg-rose-500/10 border-rose-500/30 text-rose-300"
+              ? "bg-emerald-50 border-emerald-300 text-emerald-900 dark:bg-emerald-950/95 dark:border-emerald-500/40 dark:text-emerald-200"
+              : "bg-rose-50 border-rose-300 text-rose-900 dark:bg-rose-950/95 dark:border-rose-500/40 dark:text-rose-200"
           }`}
         >
-          {notification.type === "success" ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
-          <span>{notification.text}</span>
+          {notification.type === "success" ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+          ) : (
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+          )}
+          <span className="leading-snug">{notification.text}</span>
+          <button
+            type="button"
+            onClick={() => setNotification(null)}
+            aria-label="Dismiss notification"
+            className="ml-1 shrink-0 rounded-md p-0.5 opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
         </div>
       )}
 
@@ -673,7 +746,10 @@ function PanelistPageContent() {
             <div className="flex items-center gap-2 shrink-0 flex-wrap lg:flex-nowrap lg:justify-end">
               <button
                 type="button"
-                onClick={() => setCuratedSlots([])}
+                onClick={() => {
+                  setCuratedSlots([]);
+                  setJustSaved(false);
+                }}
                 disabled={curatedSlots.length === 0}
                 className="h-9 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 px-3 rounded-xl bg-transparent hover:bg-rose-50 text-slate-500 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:text-slate-400 dark:hover:text-rose-400 text-xs font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-slate-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
               >
@@ -694,20 +770,28 @@ function PanelistPageContent() {
               <button
                 type="button"
                 onClick={handleSaveAvailability}
-                disabled={submitting}
-                className={`h-9 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 px-4 rounded-xl text-xs font-bold transition-colors disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950 ${
-                  curatedSlots.length > 0
-                    ? "bg-blue-600 hover:bg-blue-500 text-white shadow-sm"
-                    : "bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-600"
+                disabled={submitting || isSavedState}
+                className={`h-9 whitespace-nowrap inline-flex items-center gap-1.5 px-4 rounded-xl text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950 ${
+                  isSavedState
+                    ? "bg-emerald-50 text-emerald-700 border border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30 cursor-default"
+                    : curatedSlots.length > 0
+                      ? "cursor-pointer bg-blue-600 hover:bg-blue-500 text-white shadow-sm disabled:opacity-50"
+                      : "cursor-pointer bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-600 disabled:opacity-50"
                 }`}
               >
-                <Save className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {isSavedState ? (
+                  <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Save className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                )}
                 <span>
                   {submitting
                     ? "Saving..."
-                    : curatedSlots.length > 0
-                      ? `Submit Slots (${curatedSlots.length})`
-                      : "Save (0)"}
+                    : isSavedState
+                      ? `Saved${curatedSlots.length > 0 ? ` (${curatedSlots.length})` : ""}`
+                      : curatedSlots.length > 0
+                        ? `Submit Slots (${curatedSlots.length})`
+                        : "Save (0)"}
                 </span>
               </button>
             </div>

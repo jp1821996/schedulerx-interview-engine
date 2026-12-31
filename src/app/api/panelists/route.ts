@@ -84,6 +84,7 @@ export async function GET() {
       where: {
         OR: [
           { role: "PANELIST" },
+          { isPanelist: true },
           { weeklyTemplateJson: { not: null } },
           { assignedStages: { some: {} } },
         ],
@@ -205,6 +206,7 @@ export async function POST(req: Request) {
       const updated = await prisma.user.update({
         where: { id: existing.id },
         data: {
+          isPanelist: true,
           title: title || existing.title,
           department: department || existing.department,
           timezone: timezone || existing.timezone,
@@ -243,6 +245,7 @@ export async function POST(req: Request) {
         name: name.trim(),
         email: normalizedEmail,
         role: "PANELIST",
+        isPanelist: true,
         title: title ? title.trim() : null,
         department: department ? department.trim() : null,
         timezone,

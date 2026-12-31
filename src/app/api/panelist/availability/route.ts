@@ -23,6 +23,7 @@ export async function GET(req: Request) {
             : {
                 OR: [
                   { role: "PANELIST" },
+                  { isPanelist: true },
                   { weeklyTemplateJson: { not: null } },
                   { assignedStages: { some: {} } },
                 ],

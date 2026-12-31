@@ -41,6 +41,7 @@ model User {
   name                        String
   email                       String                 @unique
   role                        String                 @default("PANELIST") // "RECRUITER", "PANELIST", "ADMIN"
+  isPanelist                  Boolean                @default(false)      // Can be assigned as interviewer (decoupled from login role)
   title                       String?                // e.g. "Senior Staff Engineer"
   department                  String?                // e.g. "Infrastructure"
   timezone                    String                 @default("Asia/Kolkata")

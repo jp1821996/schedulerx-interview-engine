@@ -23,9 +23,60 @@ interface SessionState {
   user: { id: string; name: string; email: string; role: string } | null;
 }
 
+interface DynamicCandidateLink {
+  id: string;
+  title: string;
+  subtitle: string;
+  href: string;
+  badge: string;
+  color: string;
+  statusLabel: string;
+  statusColor: string;
+}
+
+const SEEDED_BOOKING_TOKENS = new Set([
+  "token-david-arch-1on1",
+  "token-amina-panel-round",
+  "token-lucas-round1-seq",
+  "token-lucas-round2-seq",
+  "token-sophia-stage1-screen",
+  "token-sophia-stage2-people",
+  "token-sophia-stage3-exec",
+]);
+
+function getFormatBadge(format: string): { label: string; color: string } {
+  switch (format) {
+    case "PANEL":
+      return { label: "Panel Interview", color: "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/30" };
+    case "SAME_DAY_SEQUENTIAL":
+      return { label: "Back-to-Back Rounds", color: "bg-purple-500/20 text-purple-600 dark:text-purple-400 border-purple-500/30" };
+    case "GATE_KEPT_MULTI_STAGE":
+      return { label: "Multi-Stage", color: "bg-amber-500/20 text-amber-700 dark:text-amber-400 border-amber-500/30" };
+    default:
+      return { label: "1-on-1", color: "bg-blue-500/20 text-blue-600 dark:text-blue-400 border-blue-500/30" };
+  }
+}
+
+function getStageStatusMeta(status: string): { label: string; color: string } {
+  switch (status) {
+    case "READY_FOR_CANDIDATE":
+      return { label: "Ready", color: "text-emerald-600 dark:text-emerald-400" };
+    case "BOOKED":
+      return { label: "Booked", color: "text-blue-600 dark:text-blue-400" };
+    case "LOCKED":
+      return { label: "Locked", color: "text-slate-500 dark:text-slate-400" };
+    case "COMPLETED":
+      return { label: "Completed", color: "text-slate-500 dark:text-slate-400" };
+    default:
+      return { label: "Pending Slots", color: "text-amber-700 dark:text-amber-400" };
+  }
+}
+
 export function Navigation() {
   const pathname = usePathname();
   const [showLinksMenu, setShowLinksMenu] = useState(false);
+  const [dynamicLinks, setDynamicLinks] = useState<DynamicCandidateLink[]>([]);
+  const [loadingDynamicLinks, setLoadingDynamicLinks] = useState(false);
   const linksMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -55,6 +106,49 @@ export function Navigation() {
     isMockMode: null,
     user: null,
   });
+
+  useEffect(() => {
+    if (!showLinksMenu || session.isMockMode !== true) return;
+    let active = true;
+
+    fetch("/api/loops")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data?.success || !Array.isArray(data.loops)) return;
+        const custom: DynamicCandidateLink[] = [];
+        for (const loop of data.loops) {
+          const fmt = getFormatBadge(loop.format);
+          const stages = Array.isArray(loop.stages) ? loop.stages : [];
+          for (const stage of stages) {
+            if (!stage?.bookingToken || SEEDED_BOOKING_TOKENS.has(stage.bookingToken)) continue;
+            const statusMeta = getStageStatusMeta(stage.status);
+            const candidateName = (loop.candidateName || "Candidate").trim();
+            const stageTitle = (stage.title || `Round ${stage.stageOrder || 1}`).trim();
+            custom.push({
+              id: stage.id,
+              title: candidateName,
+              subtitle: stageTitle,
+              href: `/book/${stage.bookingToken}`,
+              badge: fmt.label,
+              color: fmt.color,
+              statusLabel: statusMeta.label,
+              statusColor: statusMeta.color,
+            });
+          }
+        }
+        setDynamicLinks(custom);
+      })
+      .catch(() => {
+        // Keep previously loaded dynamic links gracefully
+      })
+      .finally(() => {
+        if (active) setLoadingDynamicLinks(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [showLinksMenu, session.isMockMode]);
 
   useEffect(() => {
     let active = true;
@@ -174,20 +268,17 @@ export function Navigation() {
                 <div className="h-4 flex items-center mt-0.5" role="status" aria-live="polite">
                   {session.isMockMode !== null && (
                     <span
-                      className={`inline-flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap leading-none ${
-                        session.isMockMode ? "text-emerald-400" : "text-blue-400"
-                      }`}
+                      className={`inline-flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap leading-none ${session.isMockMode ? "text-emerald-400" : "text-blue-400"
+                        }`}
                     >
                       <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
                         <span
-                          className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                            session.isMockMode ? "bg-emerald-400" : "bg-blue-400"
-                          }`}
+                          className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${session.isMockMode ? "bg-emerald-400" : "bg-blue-400"
+                            }`}
                         />
                         <span
-                          className={`relative inline-flex rounded-full h-1.5 w-1.5 ${
-                            session.isMockMode ? "bg-emerald-500" : "bg-blue-500"
-                          }`}
+                          className={`relative inline-flex rounded-full h-1.5 w-1.5 ${session.isMockMode ? "bg-emerald-500" : "bg-blue-500"
+                            }`}
                         />
                       </span>
                       <span>{session.isMockMode ? "Mock Mode" : "Outlook Connected"}</span>
@@ -210,11 +301,10 @@ export function Navigation() {
                     href={item.href}
                     title={item.fullLabel}
                     aria-current={isActive ? "page" : undefined}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                      isActive
-                        ? "bg-blue-600 text-white shadow-md shadow-blue-600/30"
-                        : "text-slate-300 hover:text-white hover:bg-slate-800/60"
-                    }`}
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${isActive
+                      ? "bg-blue-600 text-white shadow-md shadow-blue-600/30"
+                      : "text-slate-300 hover:text-white hover:bg-slate-800/60"
+                      }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="hidden sm:inline">{item.label}</span>
@@ -231,7 +321,11 @@ export function Navigation() {
               <div className="relative" ref={linksMenuRef}>
                 <button
                   type="button"
-                  onClick={() => setShowLinksMenu(!showLinksMenu)}
+                  onClick={() => {
+                    const next = !showLinksMenu;
+                    if (next) setLoadingDynamicLinks(true);
+                    setShowLinksMenu(next);
+                  }}
                   aria-expanded={showLinksMenu}
                   aria-haspopup="menu"
                   className="cursor-pointer flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all border border-slate-700/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
@@ -242,30 +336,76 @@ export function Navigation() {
                 </button>
 
                 {showLinksMenu && (
-                  <div className="absolute right-0 mt-2 w-80 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl p-2 z-50">
-                      <div className="px-3 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800">
-                        Sample Candidate Self-Serve Links
-                      </div>
-                      <div className="py-1 space-y-1">
-                        {candidateLinks.map((link) => (
-                          <Link
-                            key={link.href}
-                            href={link.href}
-                            onClick={() => setShowLinksMenu(false)}
-                            className="block p-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors group"
-                          >
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="text-sm font-medium text-slate-800 dark:text-slate-200 group-hover:text-blue-700 dark:group-hover:text-blue-400">
-                                {link.title}
-                              </span>
-                            </div>
-                            <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded border ${link.color}`}>
-                              {link.badge}
-                            </span>
-                          </Link>
-                        ))}
-                      </div>
+                  <div className="absolute right-0 mt-2 w-80 max-h-[75vh] overflow-y-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-2 z-50">
+                    {/* Group 1: Seeded Showcase Formats */}
+                    <div className="px-3 py-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
+                      Showcase Formats
                     </div>
+                    <div className="py-1 space-y-1">
+                      {candidateLinks.map((link) => (
+                        <Link
+                          key={link.href}
+                          href={link.href}
+                          onClick={() => setShowLinksMenu(false)}
+                          className="block p-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors group"
+                        >
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-sm font-medium text-slate-800 dark:text-slate-200 group-hover:text-blue-700 dark:group-hover:text-blue-400">
+                              {link.title}
+                            </span>
+                          </div>
+                          <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded border ${link.color}`}>
+                            {link.badge}
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+
+                    {/* Group 2: Newly Created Loops (Live from DB in Mock Mode) */}
+                    {(loadingDynamicLinks || dynamicLinks.length > 0) && (
+                      <>
+                        <div className="mt-1 px-3 py-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider border-t border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                          <span>Newly Created Loops</span>
+                          {!loadingDynamicLinks && (
+                            <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 tabular-nums">
+                              {dynamicLinks.length}
+                            </span>
+                          )}
+                        </div>
+                        <div className="py-1 space-y-1">
+                          {loadingDynamicLinks && dynamicLinks.length === 0 ? (
+                            <div className="px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
+                              Loading candidate links...
+                            </div>
+                          ) : (
+                            dynamicLinks.map((link) => (
+                              <Link
+                                key={link.id}
+                                href={link.href}
+                                onClick={() => setShowLinksMenu(false)}
+                                className="block p-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors group"
+                              >
+                                <div className="flex items-center justify-between gap-2 mb-0.5">
+                                  <span className="text-sm font-medium text-slate-800 dark:text-slate-200 group-hover:text-blue-700 dark:group-hover:text-blue-400 truncate">
+                                    {link.title}
+                                  </span>
+                                  <span className={`text-[10px] font-semibold shrink-0 ${link.statusColor}`}>
+                                    {link.statusLabel}
+                                  </span>
+                                </div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mb-1">
+                                  {link.subtitle}
+                                </div>
+                                <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded border ${link.color}`}>
+                                  {link.badge}
+                                </span>
+                              </Link>
+                            ))
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
             )}
@@ -284,11 +424,10 @@ export function Navigation() {
                 aria-label="Scheduling Settings"
                 title="Scheduling Settings"
                 aria-current={isSettingsActive ? "page" : undefined}
-                className={`flex items-center justify-center h-9 w-9 shrink-0 rounded-xl border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                  isSettingsActive
-                    ? "bg-blue-600 text-white border-blue-500 shadow-md shadow-blue-600/30"
-                    : "bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border-slate-700/80"
-                }`}
+                className={`flex items-center justify-center h-9 w-9 shrink-0 rounded-xl border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${isSettingsActive
+                  ? "bg-blue-600 text-white border-blue-500 shadow-md shadow-blue-600/30"
+                  : "bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border-slate-700/80"
+                  }`}
               >
                 <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
               </Link>
