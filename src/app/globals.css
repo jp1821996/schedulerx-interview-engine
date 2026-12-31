@@ -348,8 +348,25 @@ body {
 }
 
 [data-theme="light"] button.bg-slate-900:hover,
-[data-theme="light"] button.bg-slate-800:hover {
+[data-theme="light"] button.bg-slate-800:hover,
+[data-theme="light"] .hover\:bg-slate-900:hover,
+[data-theme="light"] .hover\:bg-slate-800:hover,
+[data-theme="light"] .hover\:bg-slate-800\/60:hover,
+[data-theme="light"] .hover\:bg-slate-700:hover {
   background-color: #f1f5f9 !important;
+}
+
+[data-theme="light"] .hover\:border-slate-700:hover {
+  border-color: #cbd5e1 !important;
+}
+
+[data-theme="light"] .hover\:text-white:not(.bg-blue-600):not(.bg-emerald-600):not(.bg-indigo-600):not(.bg-amber-600):not(.bg-rose-600):hover {
+  color: #0f172a !important;
+}
+
+/* Keep form select borders soft like text inputs in light mode */
+[data-theme="light"] select.border-slate-700 {
+  border-color: #cbd5e1 !important;
 }
 
 /* Primary actions keep their vivid branding & pure white legible text */

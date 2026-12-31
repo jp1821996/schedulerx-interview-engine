@@ -224,10 +224,10 @@ export function Navigation() {
                             key={link.href}
                             href={link.href}
                             onClick={() => setShowLinksMenu(false)}
-                            className="block p-2.5 rounded-lg hover:bg-slate-800 transition-colors group"
+                            className="block p-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors group"
                           >
                             <div className="flex items-center justify-between mb-1">
-                              <span className="text-sm font-medium text-slate-200 group-hover:text-blue-400">
+                              <span className="text-sm font-medium text-slate-800 dark:text-slate-200 group-hover:text-blue-700 dark:group-hover:text-blue-400">
                                 {link.title}
                               </span>
                             </div>

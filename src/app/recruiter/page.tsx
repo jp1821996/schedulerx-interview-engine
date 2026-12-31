@@ -24,6 +24,7 @@ import {
   Video,
   Search,
   Filter,
+  ChevronDown,
   User,
 } from "lucide-react";
 
@@ -579,23 +580,23 @@ function RecruiterDashboardContent() {
 
       {/* Search, Filters & Pool Actions Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-900/60 border border-slate-800/80 border-t-white/10">
-        <div className="flex flex-1 items-center gap-3 flex-wrap min-w-0">
+        <div className="flex flex-1 items-center gap-2.5 flex-wrap min-w-0">
           {/* Search Input */}
-          <div className="relative min-w-[220px] flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+          <div className="relative min-w-[220px] flex-1 max-w-lg">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" aria-hidden="true" />
             <input
               type="text"
               aria-label="Search interview loops"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search candidate, role, panelist..."
-              className="w-full h-9 pl-9 pr-8 rounded-xl bg-slate-950/90 border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 transition-all"
+              className="w-full h-9 pl-9 pr-8 rounded-xl bg-slate-950/90 border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/30 transition-all"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs"
+                className="cursor-pointer absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white text-xs"
                 aria-label="Clear search query"
               >
                 ✕
@@ -603,13 +604,13 @@ function RecruiterDashboardContent() {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
-            <Filter className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+          <div className="relative flex items-center">
+            <Filter className="absolute left-3 h-3.5 w-3.5 text-slate-400 pointer-events-none" aria-hidden="true" />
             <select
               aria-label="Filter loops by format"
               value={formatFilter}
               onChange={(e) => setFormatFilter(e.target.value)}
-              className="h-9 px-3 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="h-9 appearance-none cursor-pointer pl-8 pr-8 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/30 transition-all"
             >
               <option value="ALL">All Formats</option>
               <option value="ONE_ON_ONE">1-on-1 Screen</option>
@@ -617,6 +618,7 @@ function RecruiterDashboardContent() {
               <option value="SAME_DAY_SEQUENTIAL">Same-Day Sequential</option>
               <option value="GATE_KEPT_MULTI_STAGE">Gate-Kept Multi-Stage</option>
             </select>
+            <ChevronDown className="absolute right-2.5 h-3.5 w-3.5 text-slate-400 pointer-events-none" aria-hidden="true" />
           </div>
 
           {(searchQuery || statusFilter !== "ALL" || formatFilter !== "ALL") && (
@@ -627,25 +629,29 @@ function RecruiterDashboardContent() {
                 setStatusFilter("ALL");
                 setFormatFilter("ALL");
               }}
-              className="cursor-pointer text-xs text-blue-400 hover:text-blue-300 font-medium underline-offset-4 hover:underline whitespace-nowrap"
+              className="cursor-pointer text-xs text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-300 font-medium underline-offset-4 hover:underline whitespace-nowrap px-1"
             >
               Reset
             </button>
           )}
-
-          <span className="text-xs text-slate-400 font-medium whitespace-nowrap">
-            {filteredLoops.length} of {loops.length}
-          </span>
         </div>
 
-        {/* Right side: Panelist Pool Actions */}
-        <div className="flex items-center gap-2 shrink-0 flex-wrap lg:pl-3 lg:border-l lg:border-slate-800">
+        {/* Right side: Count + Panelist Pool Actions */}
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <span className="text-xs text-slate-500 dark:text-slate-400 font-medium tabular-nums whitespace-nowrap pr-1">
+            {filteredLoops.length === loops.length
+              ? `${loops.length} ${loops.length === 1 ? "loop" : "loops"}`
+              : `${filteredLoops.length} of ${loops.length}`}
+          </span>
+
+          <div className="hidden lg:block h-5 w-px bg-slate-200 dark:bg-slate-800 mr-1" aria-hidden="true" />
+
           <button
             type="button"
             onClick={() => setShowRosterDrawer(true)}
             className="h-9 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-semibold border border-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            <Users className="h-3.5 w-3.5 text-indigo-400" />
+            <Users className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
             <span>Panelists ({allPanelists.length})</span>
           </button>
 
@@ -654,7 +660,7 @@ function RecruiterDashboardContent() {
             onClick={() => setShowAddPanelistModal(true)}
             className="h-9 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-semibold border border-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            <UserPlus className="h-3.5 w-3.5 text-blue-400" />
+            <UserPlus className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
             <span>Add Panelist</span>
           </button>
         </div>
